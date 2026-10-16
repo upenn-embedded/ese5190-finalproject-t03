@@ -2,15 +2,15 @@
 
 **Team Number:**
 
-**Team Name:**
+**Team Name: Power Rangers**
 
 | Team Member Name | Email Address       |
 |------------------|---------------------|
-| [Name 1]         | [Email 1]           |
-| [Name 2]         | [Email 2]           |
-| [Name 3]         | [Email 3]           |
+| Charu Shah         |    charu26@engineering.upenn.edu        |
+| Prabhmeet Singh Chilana        |   prabhm@engineering.upenn.edu         |
+| Sujal Makwana         |    sujalm@engineering.upenn.edu        |
 
-**GitHub Repository URL:**
+**GitHub Repository URL:https://github.com/upenn-embedded/power_rangers**
 
 **GitHub Pages Website URL:** [for final submission]*
 
