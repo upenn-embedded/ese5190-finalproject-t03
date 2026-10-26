@@ -10,7 +10,7 @@
 | Prabhmeet Singh Chilana        |   prabhm@engineering.upenn.edu         |
 | Sujal Makwana         |    sujalm@engineering.upenn.edu        |
 
-**GitHub Repository URL:https://github.com/upenn-embedded/power_rangers**
+**GitHub Repository URL:https://github.com/upenn-embedded/power_rangers.git**
 
 **GitHub Pages Website URL:** [for final submission]*
 
