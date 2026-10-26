@@ -30,6 +30,7 @@ The Pikachu Battlebot is an interactive, multi-modal autonomous rover designed a
 **Intended Purpose:** To develop an engaging, physical robotic toy platform that demonstrates clean bare-metal firmware design, noise-isolated power regulation, and multi-subsystem hardware integration.
 
 ## 3. System Block Diagram & Power Architecture
+<img width="1242" height="1122" alt="block" src="https://github.com/user-attachments/assets/9a8dd8c0-2fa7-4247-9869-84984dd58b86" />
 
 **Power Strategy:** A standard USB Power Bank delivers a main 5V supply that powers the ATmega328PB MCU, analog sensors, and low-power digital logic. High-current switching paths for the DC motors and punch solenoid are isolated by MOSFET on a separate 5V rail to prevent voltage dips and ground bounce on the analog sensing lines.
 
@@ -48,6 +49,7 @@ The Pikachu Battlebot is an interactive, multi-modal autonomous rover designed a
 **UART:** Dual USART channels for receiving wireless commands from the ESP32 and vision vectors from the Raspberry Pi.
 
 ## 4. Design Sketches & Form Factor
+<img width="1191" height="896" alt="sketch" src="https://github.com/user-attachments/assets/8a06d67d-8cb6-44c9-aec9-091046a65bf6" />
 
 **Form Factor:** Compact 2-wheel differential drive rover with front and rear omnidirectional caster wheels, styled after Pikachu.
 
@@ -79,7 +81,7 @@ The Pikachu Battlebot is an interactive, multi-modal autonomous rover designed a
 
 ## 7. Bill of Materials (BOM)
 
-The master component inventory is maintained on the course BOM sheet: ESE 5190 Final Project BOM Google Sheet
+The master component inventory is maintained on the course BOM sheet: [ESE 5190 Final Project BOM Google Sheet](https://docs.google.com/spreadsheets/d/1uE4_A4uOGikAzvlBDqJPYYxwfv06tDjYKbSEDIgm-YI/edit?usp=sharing)
 
 | Component | Category | Description / Model | Interface | Est. Cost |
 |---|---|---|---|---|
