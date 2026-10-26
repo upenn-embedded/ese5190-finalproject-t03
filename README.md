@@ -30,7 +30,7 @@ The Pikachu Battlebot is an interactive, multi-modal autonomous rover designed a
 **Intended Purpose:** To develop an engaging, physical robotic toy platform that demonstrates clean bare-metal firmware design, noise-isolated power regulation, and multi-subsystem hardware integration.
 
 ## 3. System Block Diagram & Power Architecture
-<img width="1242" height="1122" alt="block" src="sketch.jpeg" />
+<img width="1242" height="1122" alt="block" src="block.jpeg" />
 
 **Power Strategy:** A standard USB Power Bank delivers a main 5V supply that powers the ATmega328PB MCU, analog sensors, and low-power digital logic. High-current switching paths for the DC motors and punch solenoid are isolated by MOSFET on a separate 5V rail to prevent voltage dips and ground bounce on the analog sensing lines.
 
