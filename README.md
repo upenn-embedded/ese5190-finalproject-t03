@@ -15,494 +15,133 @@
 **GitHub Pages Website URL:** [for final submission]*
 
 ## Final Project Proposal
+# Project Proposal
 
-# ⚡ Pikachu Battlebot
+## 1. Abstract
 
-An interactive, multi-modal autonomous rover built around the **ATmega328PB** using **bare-metal C**.
+The Pikachu Battlebot is an interactive, multi-modal autonomous rover designed as an advanced smart toy. Powered by an ATmega328PB microcontroller running bare-metal C, the robot features five analog IR sensors for proximity and obstacle detection, touch-reactive tail haptics, animated eye and cheek LEDs, I2C digital audio playback, and a single-shot punching solenoid. The device operates across three distinct modes: an interactive excitation mode, an autonomous wall and line-following navigation mode, and an advanced computer vision tracking mode offloaded to a Raspberry Pi.
 
-The Pikachu Battlebot combines autonomous navigation, obstacle detection, touch interaction, animated LEDs, sound effects, haptic feedback, a punching mechanism, wireless control, and optional Raspberry Pi–based computer vision in a Pikachu-inspired robotic platform.
+## 2. Motivation
 
----
+**Problem:** Standard toy robotics often lack real-time reactivity, multi-modal sensor fusion, and seamless transitions between interactive play state machines and autonomous navigation algorithms.
 
-## 📌 Project Overview
+**Why Interesting:** Integrating real-time motor control, analog signal processing, external interrupts, I2C digital-to-analog conversion, and offloaded high-level computer vision creates a complete embedded systems design challenge.
 
-Standard robotic toys often have limited real-time interaction and autonomy. The Pikachu Battlebot is designed to demonstrate how multiple embedded systems concepts can be integrated into one engaging physical platform.
+**Intended Purpose:** To develop an engaging, physical robotic toy platform that demonstrates clean bare-metal firmware design, noise-isolated power regulation, and multi-subsystem hardware integration.
 
-The project combines:
+## 3. System Block Diagram & Power Architecture
 
-- Bare-metal ATmega328PB firmware
-- Analog sensing
-- Interrupt-driven control
-- PWM motor and actuator control
-- Autonomous navigation
-- Audio playback
-- Touch interaction
-- UART communication
-- Wireless mode selection
-- Raspberry Pi computer-vision offloading
-- Multi-modal reactions using movement, light, sound, haptics, and physical actuation
+**Power Strategy:** A standard USB Power Bank delivers a main 5V supply that powers the ATmega328PB MCU, analog sensors, and low-power digital logic. High-current switching paths for the DC motors and punch solenoid are isolated by MOSFET on a separate 5V rail to prevent voltage dips and ground bounce on the analog sensing lines.
 
-The result is a smart toy that can **sense, move, react, navigate, and interact with its environment**.
+**Microcontroller:** ATmega328PB running bare-metal register-level C.
 
----
+**Communication Protocols:**
 
-## 🎮 Operating Modes
+**ADC:** 5x Sharp Analog IR sensors.
 
-The Battlebot supports three main operating modes.
+**PWM:** H-Bridge motor speed control, LED pulse modulation, and haptic motor drive.
 
-### Mode 1 — Interactive / Excitation Mode
+**I2C:** MCP4725 DAC for streaming 8-bit PCM sound samples to the audio amplifier.
 
-This is Pikachu's primary reactive mode.
+**External Interrupts / PCINT:** Low-latency triggers for the capacitive tail touch sensor and mode selection switch.
 
-Five IR sensors monitor the surrounding environment. When an object approaches within approximately **15 cm**, Pikachu reacts through multiple outputs:
+**UART:** Dual USART channels for receiving wireless commands from the ESP32 and vision vectors from the Raspberry Pi.
 
-- Jittering movement
-- Pulsing eye and cheek LEDs
-- "Pika Pika" audio
-- Single-shot punch actuation
+## 4. Design Sketches & Form Factor
 
-The tail provides an additional physical interaction. Touching the capacitive tail sensor triggers the haptic vibration motor.
+**Form Factor:** Compact 2-wheel differential drive rover with front and rear omnidirectional caster wheels, styled after Pikachu.
 
-### Mode 2 — Autonomous Navigation
+**Key Features:** Animated glowing red cheek LEDs, illuminated eye sockets, a front-mounted hinged punch arm mechanism, and a flexible touch-sensitive tail.
 
-In autonomous mode, Pikachu uses its IR sensors for wall following and obstacle avoidance.
+**Manufacturing & Fabrication:** Laser-cut acrylic base plates for structural rigidity, 3D-printed outer chassis housing and head components fabricated in the RPL/Tangen Hall facilities, and standard hand tools for mechanical assembly.
 
-When the front sensors detect an obstacle within approximately **10 cm**, the robot executes a turning routine by independently controlling its two drive motors until the path becomes clear.
+## 5. Software Requirements Specification (SRS)
 
-The objective is to demonstrate closed-loop navigation using analog environmental feedback.
-
-### Mode 3 — Vision-Based Face Tracking
-
-The advanced mode adds a **Raspberry Pi + camera** for computer vision.
-
-OpenCV performs face detection on the Raspberry Pi and generates navigation information describing the detected face's position.
-
-The Raspberry Pi sends command packets to the ATmega328PB over UART.
-
-The ATmega328PB remains responsible for:
-
-- Motor control
-- Navigation decisions
-- State-machine execution
-- Actuator control
-- Interactive reactions
-
-Once Pikachu approaches the user, it transitions into its interactive reaction behavior.
-
----
-
-## 🧠 System Architecture
-
-```text
-                         +----------------------+
-                         |    USB Power Bank    |
-                         |        5 V           |
-                         +----------+-----------+
-                                    |
-                +-------------------+-------------------+
-                |                                       |
-                v                                       v
-        +---------------+                       +---------------+
-        | Logic / Sensor|                       | High-Current  |
-        | Power Rail    |                       | Power Rail    |
-        +-------+-------+                       +-------+-------+
-                |                                       |
-                v                                       |
-        +---------------+                               |
-        | ATmega328PB   |<------------------------------+
-        | Main MCU      |
-        +-------+-------+
-                |
-      +---------+----------+----------+----------+
-      |                    |          |          |
-      v                    v          v          v
-  IR Sensors          Motor Driver   LEDs     Actuators
-    x5                 TB6612FNG              + Haptics
-      |                    |
-      |                    v
-     ADC              N20 Motors x2
-
-        +--------------------------------------+
-        |              Communication           |
-        +--------------------------------------+
-             |              |             |
-             v              v             v
-          Audio         Raspberry Pi     ESP32
-          Module        + Camera         Feather
-             |              |             |
-           UART           UART          UART
-```
-
----
-
-## 🔋 Power Architecture
-
-The system is powered using a standard **5 V USB power bank**.
-
-The power architecture separates sensitive logic and sensing circuitry from high-current switching loads.
-
-### Logic and Sensor Power
-
-The regulated supply powers:
-
-- ATmega328PB
-- IR sensors
-- Capacitive touch sensor
-- Low-power digital circuitry
-
-A **3.3 V AP2112K LDO** is included where 3.3 V regulation is required.
-
-### High-Current Loads
-
-Separate switching paths are used for:
-
-- DC drive motors
-- Punching solenoid
-- Haptic motor
-
-MOSFET-based switching and appropriate decoupling help prevent motor and solenoid transients from disturbing analog sensor measurements or MCU operation.
-
----
-
-## 🔌 Interfaces
-
-| Interface | Purpose |
-|---|---|
-| **ADC** | Five Sharp analog IR proximity sensors |
-| **PWM** | Motor speed, LED animation, and haptic motor control |
-| **External Interrupt / PCINT** | Tail touch sensor and mode selection |
-| **UART** | Raspberry Pi and ESP32 communication |
-| **GPIO** | Solenoid, LEDs, motor direction, and control signals |
-
----
-
-## 🛠 Hardware
-
-### Main Controller
-
-**ATmega328PB**
-
-The ATmega328PB serves as the central controller and runs register-level bare-metal C firmware.
-
-### Sensors
-
-**5 × Sharp GP2Y0A21YK0F IR Sensors**
-
-Used for:
-
-- Proximity detection
-- Obstacle detection
-- Wall following
-- Autonomous navigation
-
-**TTP223 Capacitive Touch Sensor**
-
-Integrated into Pikachu's tail to provide touch interaction.
-
-### Motion
-
-**2 × N20 6 V 200 RPM Gear Motors**
-
-Configured as a two-wheel differential-drive system.
-
-**TB6612FNG Dual H-Bridge**
-
-Controls motor:
-
-- Direction
-- Speed
-- Turning
-- Jitter animations
-
-### Interaction
-
-**Coin Vibration Motor**
-
-Provides haptic feedback when Pikachu's tail is touched.
-
-**5 V Push-Pull Solenoid**
-
-Drives the front-mounted punching mechanism.
-
-**Eye and Cheek LEDs**
-
-Provide animated visual feedback during interactions.
-
-### Audio
-
-A small speaker and audio playback subsystem provide Pikachu sound effects, including the primary **"Pika Pika"** reaction.
-
-### Advanced Hardware
-
-**Raspberry Pi + Camera**
-
-Performs OpenCV-based face detection and sends navigation information to the MCU.
-
-**ESP32 Feather**
-
-Acts only as a wireless communication bridge and does not execute the primary robot application logic.
-
----
-
-## 💻 Firmware Architecture
-
-The ATmega328PB firmware is implemented in **bare-metal C** using direct register-level peripheral configuration.
-
-The firmware integrates:
-
-```text
-Initialization
-     |
-     v
-+-------------------+
-| Peripheral Setup  |
-+-------------------+
-     |
-     +---- ADC
-     +---- PWM
-     +---- UART
-     +---- GPIO
-     +---- Interrupts
-     |
-     v
-+-------------------+
-| Main State Machine|
-+-------------------+
-     |
-     +---- Mode 1: Interactive
-     |
-     +---- Mode 2: Navigation
-     |
-     +---- Mode 3: Vision Tracking
-```
-
-Time-critical sensing and communication operations are handled using interrupts, while higher-level robot behavior is coordinated through state machines.
-
----
-
-# 📋 Software Requirements Specification
-
-| ID | Requirement | Validation |
+| Requirement ID | Description | Validation Method |
 |---|---|---|
-| **SRS-01** | MCU sequentially samples all five analog IR sensors using ADC interrupts. | Toggle debug GPIO inside ADC ISR and measure using logic analyzer. |
-| **SRS-02** | Obstacle detection within 15 cm in Default Mode triggers movement, LEDs, audio, and punching. | Compare IR voltage and actuator GPIO signals using oscilloscope. |
-| **SRS-03** | Tail touch signal triggers haptic motor PWM. | Capture haptic control line using logic analyzer. |
-| **SRS-04** | Front obstacle within 10 cm in Mode 2 triggers turning until path clears. | Observe motor PWM signals while introducing obstacles. |
-| **SRS-05** | Audio subsystem plays stored audio during trigger events. | Capture and verify communication/control timing. |
-| **SRS-06** | MCU parses incoming 8-byte telemetry/command packets from Raspberry Pi or ESP32. | Benchmark packet decoding using GPIO timing and oscilloscope. |
+| SRS-01 | The MCU shall sequentially sample all 5 analog IR sensors using ADC interrupts. | Measured via logic analyzer toggling a debug GPIO pin inside the ADC interrupt service routine. |
+| SRS-02 | Upon detecting an obstacle within 15 cm in Default Mode, the MCU state machine shall simultaneously trigger jitter motion, LED pulsing, PCM sound output, and solenoid punching. | Measured using an oscilloscope capturing the IR sensor analog voltage drop against the motor/solenoid enable GPIO signals. |
+| SRS-03 | Upon receiving an active-high signal on the tail touch interrupt pin, the MCU shall drive the haptic motor PWM output. | Timed via logic analyzer capture on the haptic driver control line. |
+| SRS-04 | In Mode 2, when front IR readings indicate an obstacle closer than 10 cm, the navigation algorithm shall command a turn routine (stopping one wheel and driving the other) until the path clears. | Verified by observing motor driver PWM logic signals on an oscilloscope while placing barriers in front of the IR sensors. |
+| SRS-05 | The audio subsystem shall stream 8-bit PCM audio buffer data over I2C to the external DAC during trigger events. | Verified by decoding I2C clock frequency and frame timing on a logic analyzer. |
+| SRS-06 | The MCU shall parse incoming 8-byte UART telemetry packet frames from the Raspberry Pi or ESP32. | Measured via oscilloscope benchmarking GPIO high duration during UART packet decoding. |
 
----
+## 6. Hardware Requirements Specification (HRS)
 
-# ⚙️ Hardware Requirements Specification
-
-| ID | Requirement | Validation |
+| Requirement ID | Description | Validation Method |
 |---|---|---|
-| **HRS-01** | 3.3 V regulator outputs **3.3 V ± 0.1 V**, with ripple below **50 mV p-p**. | Oscilloscope measurement across decoupling capacitors. |
-| **HRS-02** | IR sensors produce usable outputs for approximately **5–30 cm** obstacle distances. | Plot sensor voltage against physical distance. |
-| **HRS-03** | TB6612FNG supplies required motor current without thermal shutdown. | Monitor motor current and driver temperature under controlled load testing. |
-| **HRS-04** | Speaker subsystem produces clear audible playback. | Playback test with sound-level measurement at 30 cm. |
-| **HRS-05** | Solenoid MOSFET driver safely handles approximately **1.5 A for a 150 ms pulse**. | Measure drain voltage and current-sense signal using oscilloscope. |
-| **HRS-06** | Tail sensor reaches valid logic HIGH within **100 ms** of touch. | Measure sensor output using oscilloscope. |
+| HRS-01 | The 3.3V LDO regulator shall output 3.3V ± 0.1V under maximum logic/sensor load, maintaining peak-to-peak voltage ripple below 50 mV. | Measured using an oscilloscope set to AC coupling directly across the 3.3V decoupling capacitors. |
+| HRS-02 | The analog IR distance sensors shall generate valid output voltages corresponding to obstacle distances from 5 cm to 30 cm. | Tested using a multimeter/oscilloscope to plot sensor analog output voltage against measured physical distance. |
+| HRS-03 | The TB6612FNG motor driver shall supply at least 800 mA continuous current per channel at 5V without entering thermal shutdown. | Validated using an inline current meter while stalling the motors at full duty cycle for 30 seconds. |
+| HRS-04 | The speaker amplification circuit shall produce clear audio playback. | Measured using a decibel meter positioned 30 cm away from the speaker during "Pika Pika" sound triggers. |
+| HRS-05 | The solenoid MOSFET driver circuit shall safely pulse a 5V actuation surge current up to 1.5 A for 150 ms without thermal damage. | Verified by probing MOSFET drain voltage and current sense resistor with an oscilloscope. |
+| HRS-06 | The capacitive tail touch sensor circuit shall transition to a logic high level (> 0.7 × VCC) within 100 ms of physical contact. | Verified using an oscilloscope probe on the capacitive sensor output signal during human touch. |
 
----
+## 7. Bill of Materials (BOM)
 
-# 🧾 Bill of Materials
+The master component inventory is maintained on the course BOM sheet: ESE 5190 Final Project BOM Google Sheet
 
-| Component | Category | Description | Interface | Est. Cost |
-|---|---|---|---|---:|
-| ATmega328PB | MCU | Main microcontroller | Register-level C | Provided / $5 |
-| USB Power Bank | Power | 5 V supply | USB | Provided / $15 |
-| AP2112K-3.3 | Power | 3.3 V LDO | Power | $1.50 |
-| TB6612FNG | Motor Driver | Dual H-Bridge | PWM/GPIO | $5 |
-| N20 Motors ×2 | Actuator | 6 V, 200 RPM | Motor Driver | $8 |
-| Sharp GP2Y0A21YK0F ×5 | Sensor | Analog IR distance | ADC | $25 |
-| TTP223 | Sensor | Capacitive touch | Interrupt | $1.50 |
-| Coin Vibration Motor | Actuator | Tail haptic feedback | MOSFET/PWM | $2 |
-| 5 V Solenoid | Actuator | Punch mechanism | MOSFET/GPIO | $6 |
-| DFPlayer Mini | Audio | Audio playback module | UART | $1.50 |
-| 8 Ω 1 W Speaker | Audio | Mini speaker | Audio Output | $3 |
-| Raspberry Pi + Camera | Offloader | Face tracking | UART | Provided |
-| ESP32 Feather | Wireless | Wireless pass-through | UART | Provided / $8 |
+| Component | Category | Description / Model | Interface | Est. Cost |
+|---|---|---|---|---|
+| ATmega328PB | MCU | Main Microcontroller Board | Register-level C | Provided / $5.00 |
+| USB Power Bank | Power | 5V Output Power Bank | USB Power Rail | Provided / $15.00 |
+| AP2112K-3.3 LDO | Power | 3.3V Voltage Regulator | Power Regulation | $1.50 |
+| TB6612FNG | Motor Driver | Dual H-Bridge Driver Module | PWM / GPIO | $5.00 |
+| N20 Gear Motors (x2) | Actuators | 6V 200RPM Micro DC Motors | Motor Outputs | $8.00 |
+| Sharp GP2Y0A21YK0F (x5) | Sensors | Analog IR Distance Sensors | ADC Channels | $25.00 |
+| TTP223 Module | Sensor | Capacitive Touch Sensor | External Interrupt | $1.50 |
+| Coin Vibration Motor | Actuator | 3V Haptic Motor | MOSFET / GPIO | $2.00 |
+| 5V Push-Pull Solenoid | Actuator | 5V Solenoid for punching arm | MOSFET / GPIO | $6.00 |
+| DFPlayer Mini | Audio | Audio breakout board | UART | $1.5 |
+| 8-ohm 1W Speaker | Audio | Mini Enclosed Speaker | Amp Output | $3.00 |
+| Raspberry Pi + Camera | Offloader | Pi Zero/3B + Camera Module | UART (USART1) | Provided |
+| ESP32 Feather | Wireless | Wi-Fi/BT Module (Pass-through bridge) | UART (USART0) | Provided / $8.00 |
 
-The master component inventory is maintained in the course **ESE 5190 Final Project BOM Google Sheet**.
+## 8. Final Demo Goals
 
----
+**Setup:** Tabletop enclosure setup in Detkin Lab during demo day.
 
-# 🤖 Mechanical Design
+**Demonstration Execution:**
 
-The robot uses a compact **two-wheel differential-drive rover** architecture styled after Pikachu.
+**Default Mode:** Show 5-side proximity detection triggering simultaneous jittering movements, eye/cheek LED animation, PCM "Pika Pika" sound playback over I2C, and single solenoid punch actuation. Demonstrate touching the tail to trigger haptic vibration.
 
-### Chassis
+**Mode 2:** Toggle the physical switch to enter line and wall-following mode. Demonstrate autonomous obstacle avoidance and dynamic turning routines driven by the analog IR sensors.
 
-- Laser-cut acrylic structural base plates
-- 3D-printed Pikachu exterior
-- 3D-printed head components
-- Front and rear omnidirectional caster wheels
-- Two independently driven N20 motors
+**Mode 3 / Advanced:** Demonstrate face tracking via the Raspberry Pi camera module, streaming navigation vectors over UART to drive toward the user and trigger Default Mode reactions upon reaching close range.
 
-### Interactive Elements
+**Constraints:** Requires a flat surface with elevated borders, stable ambient lighting for camera face detection, and battery charge management across the 60-minute evaluation period.
 
-- Illuminated eyes
-- Animated red cheek LEDs
-- Flexible touch-sensitive tail
-- Front-mounted hinged punching arm
-- Internal vibration motor
-- Speaker for Pikachu audio
+## 9. Sprint Planning & Work Distribution
 
-Mechanical components will be fabricated using the **RPL/Tangen Hall facilities** and assembled using standard hand tools.
+### Team Work Distribution
 
----
+We will do all the work together during lab hours and on Wednesdays after class.
 
-# 👁 Advanced Feature 1 — Vision-Based Face Tracking
+### Milestone Schedule
 
-The Raspberry Pi performs high-level image processing using an attached camera and lightweight OpenCV face detection.
+**Sprint 1 (Nov 13):** Power regulation verified on bench; bare-metal motor PWM and ADC IR reading operational; basic I2C audio streaming verified on DAC test board.
 
-```text
-Camera
-   |
-   v
-Raspberry Pi
-   |
-Face Detection
-   |
-Position / Navigation Vector
-   |
-   | UART
-   v
-ATmega328PB
-   |
-Motor Control
-   |
-   v
-Pikachu follows user
-```
+**Sprint 2 (Nov 20):** Chassis assembly completed; Default Mode parallel state machine integrated with touch interrupt and solenoid drivers; Mode 2 turning logic validated.
 
-The Pi sends **8-byte command packets** to the MCU.
+**MVP Demo (Nov 20):** Fully assembled rover capable of autonomous motion, obstacle avoidance via IR feedback, touch response, and audio/visual output.
 
-The ATmega328PB parses these commands and independently controls the left and right motor speeds to center and approach the detected user.
+## 2. Advanced Features
 
-The Raspberry Pi therefore acts as a computational offloader rather than replacing the MCU's embedded control logic.
+### Advanced Features Breakdown
 
----
+#### 1. Vision-Based Face Tracking Offloading (Mode 3)
 
-# 📡 Advanced Feature 2 — Wireless Mode Selection
+**Architecture:** A Raspberry Pi running lightweight OpenCV performs face detection via an attached camera module.
 
-An **Adafruit ESP32 Feather** acts as a wireless pass-through bridge.
+**UART Communication Protocol:** To keep the system compliant with the regulations, all high-level image processing is offloaded to the Pi, while application logic resides entirely on the ATmega328PB. The Pi sends 8-byte ASCII command packets over UART.
 
-```text
-Phone / Web Interface
-        |
-   Wi-Fi / Bluetooth
-        |
-        v
-      ESP32
-        |
-       UART
-        |
-        v
-   ATmega328PB
-        |
-        v
-  State Machine
-```
+**MCU Action:** The ATmega328PB parses these packets and adjusts motor differential speeds to center the user's face in frame and start the default mode actions.
 
-The ESP32 receives wireless commands and forwards raw mode-selection information to the ATmega328PB.
+#### 2. Wireless Mode Selection Bridge (ESP32 Module)
 
-The ATmega328PB remains responsible for the robot's application logic and state-machine execution.
+**Architecture:** An Adafruit ESP32 Feather serves as a wireless pass-through bridge.
 
----
-
-# 🧪 Final Demo
-
-The final system will be demonstrated in a tabletop enclosure in **Detkin Lab**.
-
-### Interactive Mode
-
-The demonstration will show:
-
-- Five-direction proximity sensing
-- Jittering reaction
-- Animated eyes and cheeks
-- Pikachu audio
-- Single punch actuation
-- Tail-touch haptic feedback
-
-### Autonomous Mode
-
-The robot will:
-
-- Navigate autonomously
-- Detect nearby obstacles
-- Execute turning routines
-- Follow environmental boundaries using IR feedback
-
-### Vision Mode
-
-The Raspberry Pi camera will:
-
-1. Detect the user's face.
-2. Determine its position relative to the camera.
-3. Send navigation commands to the ATmega328PB.
-4. Allow the MCU to drive Pikachu toward the user.
-5. Trigger interactive behavior at close range.
-
----
-
-# 📅 Development Schedule
-
-## Sprint 1 — November 13
-
-Goals:
-
-- Power regulation verified
-- Bare-metal motor PWM operational
-- ADC-based IR sensing operational
-- Initial audio subsystem verified
-
-## Sprint 2 — November 20
-
-Goals:
-
-- Chassis assembled
-- Default Mode state machine integrated
-- Tail-touch interrupt integrated
-- Solenoid driver integrated
-- Mode 2 navigation and turning validated
-
-## MVP Demo — November 20
-
-The minimum viable system should demonstrate:
-
-- Autonomous movement
-- IR-based obstacle detection
-- Obstacle avoidance
-- Touch interaction
-- Audio output
-- LED feedback
-- Physical actuation
-
----
-
-# 👥 Team Work Distribution
-
-Development will be performed collaboratively during:
-
-- Scheduled laboratory hours
-- Wednesdays after class
-
-Team members will work together across firmware, electronics, mechanical fabrication, integration, and testing.
-
----
-
-# 🎯 Final Goal
-
-The Pikachu Battlebot is intended to be more than a rover with a Pikachu shell. The goal is to create a robot that **feels responsive and alive**.
-
-By combining sensing, motion, light, sound, touch, physical actuation, autonomous navigation, and computer vision, the project demonstrates how embedded hardware and firmware can transform a familiar character into an interactive robotic system.
-
-**Gotta sense 'em all. ⚡**
-
-**This is the end of the Project Proposal section. The remaining sections will be filled out based on the milestone schedule.**
+**Course Compliance:** The ESP32 runs zero application logic (complying with regulations). It simply receives web/Bluetooth commands and relays raw byte flags over UART to the ATmega328PB to switch active state machine modes remotely.
 
 ## Sprint Review #1
 
