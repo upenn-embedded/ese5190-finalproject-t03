@@ -1,178 +1,79 @@
-/*
- * partb2.c  -  RMS, Blocking (non-preemptible) implementation
- *
- * Task set (CPU time ms, period ms):
- *   Task A = (150,  750)  -> PB0, highest priority (shortest period)
- *   Task B = (300, 1200)  -> PB3
- *   Task C = (1400, 1500) -> PB2, lowest priority  (set C_CPU_MS to 450 for the baseline set)
- *
- * Each task blocks the CPU for its whole CPU time:
- *   vTaskSuspendAll() -> pin HIGH -> busy-wait -> pin LOW -> xTaskResumeAll()
- * so only one LED is ever on at a time.
- *
- * Target: ATmega (e.g. Arduino Uno / Mega) @ 16 MHz, FreeRTOS using the WDT as tick.
- * Only main.c-style changes: this file is self-contained (own tiny UART driver).
- */
-
-#include <avr/io.h>
-#include <avr/interrupt.h>
-#include <stdint.h>
-
-#include "FreeRTOS.h"
-#include "task.h"
-
-#ifndef F_CPU
 #define F_CPU 16000000UL
-#endif
+#include <avr/io.h>
+#include <util/delay.h>
 
-/* ---------------- Task parameters (ms) ---------------- */
-#define A_CPU_MS      150
-#define A_PERIOD_MS   750
-#define B_CPU_MS      300
-#define B_PERIOD_MS   1200
-#define C_CPU_MS      1400      /* use 450 for the original (schedulable) set */
-#define C_PERIOD_MS   1500
+#define MOSFET_PIN     PB1    // Connect MOSFET Gate here (Digital Pin 9)
+#define LED_PIN        PB5    // Onboard yellow LED
 
-/* Convert ms to scheduler ticks (tick length comes from FreeRTOSBoardDefs.h / WDT config) */
-#define MS_TO_TICKS(ms)   ((TickType_t)((ms) / portTICK_PERIOD_MS))
+// Adjust threshold based on wire length/thickness. 
+// A longer wire has higher base capacitance, so you may need a lower threshold.
+#define TOUCH_THRESHOLD 15
 
-/* RM priorities: shorter period = higher priority */
-#define PRIO_A   (tskIDLE_PRIORITY + 3)
-#define PRIO_B   (tskIDLE_PRIORITY + 2)
-#define PRIO_C   (tskIDLE_PRIORITY + 1)
+// Reads raw capacitance from the wire on PC0
+uint16_t read_touch_cvd(void) {
+    // 1. Discharge the touch wire (PC0) to GND
+    DDRC |= (1 << PC0);          // Set PC0 as output
+    PORTC &= ~(1 << PC0);        // Drive LOW
+    _delay_us(10);
 
-#define STACK_DEPTH  256
+    // 2. Pre-charge the internal ADC Sample & Hold capacitor to 5V
+    // We drive PC5 (ADC5) HIGH temporarily to provide a 5V source
+    DDRC |= (1 << PC5);
+    PORTC |= (1 << PC5);
+    ADMUX = (1 << REFS0) | 5;    // AVCC ref, select ADC5
+    _delay_us(10);
 
-/* LEine PRIO_B   (tskIDLE_PRIORITY + 2)
-#define PRIO_C   (tskIDLE_PRIORITY + 1)
+    // 3. Float the touch wire (PC0) so it can absorb charge
+    DDRC &= ~(1 << PC0);         // Set PC0 back to input
+    PORTC &= ~(1 << PC0);        // Ensure internal pull-up is OFF
 
-#define STACK_DEPTH  256
-D pins */
-#define LED_A  PB0
-#define LED_B  PB3
-#define LED_C  PB2
+    // 4. Switch ADC multiplexer to the wire on PC0 (ADC0)
+    ADMUX = (1 << REFS0) | 0;
 
-/* ---------------- Minimal UART (57600 baud, U2X) ---------------- */
-static void uart_init(void)
-{
-    UCSR0A = (1 << U2X0);
-    UBRR0  = (F_CPU / 8UL / 57600UL) - 1;       /* = 34 */
-    UCSR0B = (1 << TXEN0);
-    UCSR0C = (1 << UCSZ01) | (1 << UCSZ00);     /* 8N1 */
+    // 5. Start ADC conversion and wait
+    ADCSRA |= (1 << ADSC);
+    while (ADCSRA & (1 << ADSC));
+
+    return ADC; 
 }
 
-static void uart_putc(char c)
-{
-    while (!(UCSR0A & (1 << UDRE0))) { }
-    UDR0 = c;
-}
-
-static void uart_puts(const char *s)
-{
-    while (*s) uart_putc(*s++);
-}
-
-static void uart_putu(uint32_t v)
-{
-    char buf[11];
-    uint8_t i = 0;
-    if (v == 0) { uart_putc('0'); return; }
-    while (v) { buf[i++] = '0' + (v % 10); v /= 10; }
-    while (i) uart_putc(buf[--i]);
-}
-
-/* ---------------- Busy-wait (no _delay_ms) ----------------
- * sbiw (2 cycles) + brne taken (2 cycles) = 4 cycles per iteration.
- * 1 ms @ 16 MHz = 16000 cycles = 4000 iterations.
- * Verify on a scope / logic analyzer and tweak BUSY_ITERS_PER_MS if needed.
- */
-#define BUSY_ITERS_PER_MS  (F_CPU / 1000UL / 4UL)   /* 4000 */
-
-static void busy_wait_ms(uint16_t ms)
-{
-    while (ms--) {
-        uint16_t n = (uint16_t)BUSY_ITERS_PER_MS;
-        __asm__ volatile (
-            "1: sbiw %0, 1  \n\t"
-            "   brne 1b     \n\t"
-            : "+w" (n)
-        );
+uint16_t read_touch_filtered(void) {
+    uint32_t sum = 0;
+    for (uint8_t i = 0; i < 16; i++) {
+        sum += read_touch_cvd();
     }
+    return (uint16_t)(sum >> 4); // Average of 16 samples
 }
 
-/* ---------------- Generic blocking task ---------------- */
-typedef struct {
-    const char *name;
-    uint8_t     pin;
-    uint16_t    cpu_ms;
-    uint16_t    period_ms;
-} TaskParams_t;
+int main(void) {
+    // Configure MOSFET and LED as outputs
+    DDRB |= (1 << MOSFET_PIN) | (1 << LED_PIN);
+    PORTB &= ~((1 << MOSFET_PIN) | (1 << LED_PIN));
 
-static const TaskParams_t paramsA = { "A", LED_A, A_CPU_MS, A_PERIOD_MS };
-static const TaskParams_t paramsB = { "B", LED_B, B_CPU_MS, B_PERIOD_MS };
-static const TaskParams_t paramsC = { "C", LED_C, C_CPU_MS, C_PERIOD_MS };
+    // Disable digital input buffer on ADC0 (PC0) to reduce parasitic leakage
+    DIDR0 |= (1 << ADC0D);
 
-static void vBlockingTask(void *pvParameters)
-{
-    const TaskParams_t *p = (const TaskParams_t *)pvParameters;
-    const TickType_t period = MS_TO_TICKS(p->period_ms);
-    TickType_t xLastWakeTime = xTaskGetTickCount();   /* release time of current job */
+    // Enable ADC, prescaler = 128 (125kHz ADC clock)
+    ADCSRA = (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);
 
-    for (;;) {
-        TickType_t release = xLastWakeTime;
+    // Calibrate baseline
+    _delay_ms(200); 
+    uint16_t baseline = read_touch_filtered();
 
-        /* ---- Critical "CPU time": nothing else may run ---- */
-        vTaskSuspendAll();
-        PORTB |= (1 << p->pin);
-        busy_wait_ms(p->cpu_ms);
-        PORTB &= ~(1 << p->pin);
-        xTaskResumeAll();
-        /* --------------------------------------------------- */
+    while (1) {
+        uint16_t current = read_touch_filtered();
 
-        /* Check deadline (deadline = next release = release + period) */
-        TickType_t now = xTaskGetTickCount();
-        uint32_t response = (uint32_t)(TickType_t)(now - release);
+        // Touching the wire adds capacitance, dropping the shared voltage
+        if (baseline > current && (baseline - current) > TOUCH_THRESHOLD) {
+            PORTB |= (1 << MOSFET_PIN) | (1 << LED_PIN);
+        } else {
+            PORTB &= ~((1 << MOSFET_PIN) | (1 << LED_PIN));
+            
+            // Auto-track environmental drift (humidity/temperature changes wire capacitance)
+            if (current > baseline) baseline++;
+            else if (current < baseline) baseline--;
+        }
 
-        uart_puts("Task "); uart_puts(p->name);
-        uart_puts(" done: rel="); uart_putu(release);
-        uart_puts(" fin=");       uart_putu(now);
-        uart_puts(" resp=");      uart_putu(response * portTICK_PERIOD_MS);
-        uart_puts("ms ");
-        uart_puts(response > period ? "DEADLINE MISSED\r\n" : "OK\r\n");
-
-        /* If the deadline was already missed, vTaskDelayUntil returns immediately. */
-        vTaskDelayUntil(&xLastWakeTime, period);
+        _delay_ms(10);
     }
-}
-
-/* ---------------- main ---------------- */
-int main(void)
-{
-    /* LED outputs, initially low */
-    DDRB  |= (1 << LED_A) | (1 << LED_B) | (1 << LED_C);
-    PORTB &= ~((1 << LED_A) | (1 << LED_B) | (1 << LED_C));
-
-    uart_init();
-    uart_puts("\r\nPart B2: RMS blocking (tick = ");
-    uart_putu(portTICK_PERIOD_MS);
-    uart_puts(" ms)\r\n");
-
-    xTaskCreate(vBlockingTask, "A", STACK_DEPTH, (void *)&paramsA, PRIO_A, NULL);
-    xTaskCreate(vBlockingTask, "B", STACK_DEPTH, (void *)&paramsB, PRIO_B, NULL);
-    xTaskCreate(vBlockingTask, "C", STACK_DEPTH, (void *)&paramsC, PRIO_C, NULL);
-
-    vTaskStartScheduler();
-
-    for (;;) { }
-    return 0;
-}
-
-/* Hooks the AVR FreeRTOS port may require */
-void vApplicationIdleHook(void) { }
-
-void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName)
-{
-    (void)xTask; (void)pcTaskName;
-    PORTB |= (1 << LED_A) | (1 << LED_B) | (1 << LED_C);   /* all LEDs on = overflow */
-    for (;;) { }
 }
