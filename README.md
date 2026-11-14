@@ -79,25 +79,28 @@ The Pikachu Battlebot is an interactive, multi-modal autonomous rover designed a
 | HRS-05 | The solenoid MOSFET driver circuit shall safely pulse a 5V actuation surge current up to 1.5 A for 150 ms without thermal damage. | Verified by probing MOSFET drain voltage and current sense resistor with an oscilloscope. |
 | HRS-06 | The capacitive tail touch sensor circuit shall transition to a logic high level (> 0.7 × VCC) within 100 ms of physical contact. | Verified using an oscilloscope probe on the capacitive sensor output signal during human touch. |
 
+
+
 ## 7. Bill of Materials (BOM)
 
 The master component inventory is maintained on the course BOM sheet: [ESE 5190 Final Project BOM Google Sheet](https://docs.google.com/spreadsheets/d/1uE4_A4uOGikAzvlBDqJPYYxwfv06tDjYKbSEDIgm-YI/edit?usp=sharing)
 
-| Component | Category | Description / Model | Interface | Est. Cost |
-|---|---|---|---|---|
-| ATmega328PB | MCU | Main Microcontroller Board | Register-level C | Provided / $5.00 |
-| USB Power Bank | Power | 5V Output Power Bank | USB Power Rail | Provided / $15.00 |
-| AP2112K-3.3 LDO | Power | 3.3V Voltage Regulator | Power Regulation | $1.50 |
-| TB6612FNG | Motor Driver | Dual H-Bridge Driver Module | PWM / GPIO | $5.00 |
-| N20 Gear Motors (x2) | Actuators | 6V 200RPM Micro DC Motors | Motor Outputs | $8.00 |
-| Sharp GP2Y0A21YK0F (x5) | Sensors | Analog IR Distance Sensors | ADC Channels | $25.00 |
-| TTP223 Module | Sensor | Capacitive Touch Sensor | External Interrupt | $1.50 |
-| Coin Vibration Motor | Actuator | 3V Haptic Motor | MOSFET / GPIO | $2.00 |
-| 5V Push-Pull Solenoid | Actuator | 5V Solenoid for punching arm | MOSFET / GPIO | $6.00 |
-| DFPlayer Mini | Audio | Audio breakout board | UART | $1.5 |
-| 8-ohm 1W Speaker | Audio | Mini Enclosed Speaker | Amp Output | $3.00 |
-| Raspberry Pi + Camera | Offloader | Pi Zero/3B + Camera Module | UART (USART1) | Provided |
-| ESP32 Feather | Wireless | Wi-Fi/BT Module (Pass-through bridge) | UART (USART0) | Provided / $8.00 |
+| Component                                   | Category     | Description / Model                               | Interface          | Est. Cost              |
+| :------------------------------------------ | :----------- | :------------------------------------------------ | :----------------- | :--------------------- |
+| **ATmega328PB**                       | MCU          | Main Microcontroller Board                        | Register-level C   | Provided / $\$5.00$  |
+| **USB Power Bank**                    | Power        | $5\text{ V}$ Output Power Bank                  | USB Power Rail     | Provided / $\$15.00$ |
+| **AP2112K-3.3 LDO**                   | Power        | $3.3\text{ V}$ Voltage Regulator                | Power Regulation   | $\$1.50$             |
+| **TB6612FNG**                         | Motor Driver | Dual H-Bridge Driver Module                       | PWM / GPIO         | $\$5.00$             |
+| **N20 Gear Motors ($\times 2$)**    | Actuators    | $6\text{ V}$ $200\text{ RPM}$ Micro DC Motors | Motor Outputs      | $\$8.00$             |
+| **Sharp GP2Y0A21YK0F ($\times 5$)** | Sensors      | Analog IR Distance Sensors                        | ADC Channels       | $\$25.00$            |
+| **TTP223 Module**                     | Sensor       | Capacitive Touch Sensor                           | External Interrupt | $\$1.50$             |
+| **Coin Vibration Motor**              | Actuator     | $3\text{ V}$ Haptic Motor                       | MOSFET / GPIO      | $\$2.00$             |
+| **5V Push-Pull Solenoid**             | Actuator     | $5\text{ V}$ Solenoid for punching arm          | MOSFET / GPIO      | $\$6.00$             |
+| **DFPlayer Mini**                     | Audio        | Audio breakout board                              | UART               | $\$1.50$             |
+| **8-ohm 1W Speaker**                  | Audio        | Mini Enclosed Speaker                             | Amp Output         | $\$3.00$             |
+| **Raspberry Pi + Camera**             | Offloader    | Pi Zero/3B + Camera Module                        | UART (USART1)      | Provided               |
+| **ESP32 Feather**                     | Wireless     | Wi-Fi/BT Module (Pass-through bridge)             | UART (USART0)      | Provided / $\$8.00$  |
+| **PAM8302 Audio**                     | Audio        | I2C based Audio module                            | I2C                | $\$4.00$             |
 
 ## 8. Final Demo Goals
 
@@ -148,10 +151,35 @@ We will do all the work together during lab hours and on Wednesdays after class.
 ## Sprint Review #1
 
 ### Last week's progress
+Completed Work
+Bare-Metal Touch Firmware: Wrote register-level C code on the ATmega328PB using Capacitive Voltage Divider (CVD) sensing on the internal ADC and pushed the code to GitHub. Instead of an external touch module, the firmware charges the internal sample-and-hold capacitor via PC5, shares charge with the floating sense wire on PC0, and averages 16 ADC samples (sum >> 4) to filter noise.
+Haptic & LED Hardware Prototype: Wired the vibration motor (PB1) and indicator LED (PB5) to trigger whenever the filtered reading drops more than 15 counts below the baseline, and recorded a working video of the motor vibrating on touch.
+Parts Current Verification: Checked all received BOM components and backups with a multimeter to verify baseline current consumption at 3.3V and 5V.
+3D Enclosure Model: Finished the 3D CAD model of Pikachu so it is ready for printing.
+Requirement Verification (Sprint #1)
+HRS-06 (Tail Touch Sensing): Confirmed on hardware that physical contact with the sense wire produces a clean ADC drop past TOUCH_THRESHOLD (15 counts), reliably distinguishing touch events from idle noise.
+SRS-03 (Haptic Motor Response): Verified through firmware testing and video capture that the 10 ms polling loop detects touch events and drives PB1 high to activate the haptic motor immediately.
+Observations & Debugging Notes
+Implementing CVD directly on the MCU ADC saved a digital interrupt pin and let us tune sensitivity in software (TOUCH_THRESHOLD = 15, chosen for the specific length and thickness of our sense wire).
+Adding a 16-sample moving average and gradual baseline drift tracking when idle eliminated false triggers caused by minor ambient capacitance changes.
+So far, incoming parts have only been checked for 3.3V and 5V current draw on a multimeter. Functional signal testing for the remaining sensors and actuators has not been done yet.
+Time Reflection: Tuning the CVD threshold and baseline drift logic took a bit longer than expected, while the 3D CAD model finished right on schedule.
 
 ### Current state of project
 
+Current State: The touch-to-haptic feedback loop is working end-to-end, all components and backups are checked in, and the 3D model is ready to print.
+How Tasks Fit the End Goal: Getting bare-metal ADC sampling and GPIO actuation working gives us the core firmware structure needed for Default Mode's parallel reactions. With the CAD finished and all hardware in hand, we can move straight into 3D printing and integrating the drivetrain, IR sensors, and audio next week.
+Hardware Status: All required parts and backup spares have arrived and passed 3.3V and 5V multimeter current checks. Only the capacitive touch input and haptic motor are functionally tested so far; the IR sensors, N20 motors, TB6612FNG driver, MCP4725 DAC, audio amp, speaker, and solenoid will be functionally tested during Sprint #2.
+
 ### Next week's plan
+
+| Task Description                                                                                                                                                                                                             | Assigned Role    | Est. Time | Definition of "Done"                                                                                         |
+| :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------- | :-------- | :----------------------------------------------------------------------------------------------------------- |
+| **3D Printing & Chassis Assembly:** 3D print the Pikachu shell at RPL or Tangen Hall, cut the base plate, and mount the N20 drive motors and caster wheels.                                                            | Hardware Lead    | 5 hrs     | Enclosure printed, base plate cut, and drive motors physically mounted.                                      |
+| **Power Rails & Actuator Bring-Up:** Wire and functionally test the $3.3\text{ V}$ LDO, TB6612FNG motor driver, and $5\text{ V}$ solenoid circuit; verify HRS-01 ($3.3\text{ V}$ ripple under $50\text{ mV}$). | Hardware Lead    | 4 hrs     | $3.3\text{ V}$ ripple verified on an oscilloscope; motors and solenoid fire without resetting the MCU.     |
+| **IR Sensors & Mode 2 Navigation:** Functionally test the 5 Sharp IR sensors, write bare-metal ADC drivers, and implement Mode 2 obstacle turning; verify SRS-01 and SRS-04.                                           | Software Lead    | 6 hrs     | ADC sampling rate confirmed on logic analyzer; rover turns away from obstacles closer than $10\text{ cm}$. |
+| **I2C Audio & Default Mode Integration:** Functionally test the MCP4725 DAC, amp, and speaker over I2C, and combine audio, LEDs, motor jitter, and the single solenoid punch into Default Mode.                        | Software Lead    | 6 hrs     | Proximity trigger plays audio while flashing LEDs, jittering motors, and firing the solenoid once.           |
+| **MVP Integration & Documentation:** Run full system tests, log oscilloscope/logic analyzer captures for Sprint #2 requirements, and update the GitHub README for Gradescope.                                          | Integration Lead | 4 hrs     | Working MVP ready for the Nov 20 demo with Sprint #2 and MVP sections committed and submitted.               |
 
 ## Sprint Review #2
 
