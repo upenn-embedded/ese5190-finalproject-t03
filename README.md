@@ -121,7 +121,7 @@ The master component inventory is maintained on the course BOM sheet: [ESE 5190 
 
 ### Team Work Distribution
 
-We will do all the work together during lab hours and on Wednesdays after class.
+We will do all the work together during lab hours and on Wednesdays after class. Charu will be the designated software manager, Prabhmeet will be the integration manager and Sujal will be the hardware manager. The details of these roles will be mentioned in our Sprints.
 
 ### Milestone Schedule
 
