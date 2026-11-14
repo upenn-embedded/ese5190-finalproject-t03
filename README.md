@@ -50,6 +50,7 @@ The Pikachu Battlebot is an interactive, multi-modal autonomous rover designed a
 
 ## 4. Design Sketches & Form Factor
 <img width="1191" height="896" alt="sketch" src="sketch.jpeg" />
+<img src="Pikachu Block Diagram.jpg" />
 
 **Form Factor:** Compact 2-wheel differential drive rover with front and rear omnidirectional caster wheels, styled after Pikachu.
 
@@ -156,6 +157,8 @@ Bare-Metal Touch Firmware: Wrote register-level C code on the ATmega328PB using 
 Haptic & LED Hardware Prototype: Wired the vibration motor (PB1) and indicator LED (PB5) to trigger whenever the filtered reading drops more than 15 counts below the baseline, and recorded a working video of the motor vibrating on touch.
 Parts Current Verification: Checked all received BOM components and backups with a multimeter to verify baseline current consumption at 3.3V and 5V.
 3D Enclosure Model: Finished the 3D CAD model of Pikachu so it is ready for printing.
+<img src="stl.jpeg" />
+<img src="stl-new.jpeg" />
 Requirement Verification (Sprint #1)
 HRS-06 (Tail Touch Sensing): Confirmed on hardware that physical contact with the sense wire produces a clean ADC drop past TOUCH_THRESHOLD (15 counts), reliably distinguishing touch events from idle noise.
 SRS-03 (Haptic Motor Response): Verified through firmware testing and video capture that the 10 ms polling loop detects touch events and drives PB1 high to activate the haptic motor immediately.
@@ -164,6 +167,8 @@ Implementing CVD directly on the MCU ADC saved a digital interrupt pin and let u
 Adding a 16-sample moving average and gradual baseline drift tracking when idle eliminated false triggers caused by minor ambient capacitance changes.
 So far, incoming parts have only been checked for 3.3V and 5V current draw on a multimeter. Functional signal testing for the remaining sensors and actuators has not been done yet.
 Time Reflection: Tuning the CVD threshold and baseline drift logic took a bit longer than expected, while the 3D CAD model finished right on schedule.
+
+You can see the STL file and Working Video #1 in the github repository.
 
 ### Current state of project
 
