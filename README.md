@@ -207,7 +207,7 @@ Troubleshooting revealed two key fixes: accounting for the 32-pin ATmega328PB pa
 
 Time Reflection: Diagnosing the silent audio output (pinout offset, common ground reference, and clock prescaler settings) took longer than anticipated, whereas integrating the HC-SR04 ultrasonic workaround and switching from ADPCM to direct 8-bit PCM playback went smoothly once the analog path was verified.  
 
-Artifacts: Updated firmware code as pickachu_sound_led.c file and Working Video #2 are available in the GitHub repository.
+Artifacts: Updated firmware code as pickachu_sound_led.c file (SRS-02 and SRS-05 completed) and Working Video #2 are available in the GitHub repository.
 
 ### Current state of project
 Current State: Both the capacitive touch-to-haptic loop (Sprint #1) and the ultrasonic proximity-to-audio/LED reaction loop (Sprint #2) are working end-to-end on bare-metal ATmega328PB firmware, and the 3D CAD model is ready for fabrication.  
