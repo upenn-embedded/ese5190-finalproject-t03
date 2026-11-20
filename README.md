@@ -187,12 +187,49 @@ Hardware Status: All required parts and backup spares have arrived and passed 3.
 | **MVP Integration & Documentation:** Run full system tests, log oscilloscope/logic analyzer captures for Sprint #2 requirements, and update the GitHub README for Gradescope.                                          | Integration Lead | 4 hrs     | Working MVP ready for the Nov 20 demo with Sprint #2 and MVP sections committed and submitted.               |
 
 ## Sprint Review #2
-
 ### Last week's progress
+Completed Work:
+
+Bare-Metal Proximity & Audio Firmware: Wrote register-level C code on the ATmega328PB (without Arduino libraries) and pushed the updated firmware to GitHub. Because our IR sensors had not arrived yet, we implemented the proximity detection functionality using an HC-SR04 ultrasonic sensor (PD2 for TRIG and PD3 for ECHO) configured with a 20 cm detection threshold (PROXIMITY_CM = 20). For audio generation, we overrode the CKDIV8 prescaler in software (CLKPR) to run the internal oscillator at a full 8 MHz, configured Timer0 (PD6 / OC0A) and Timer1 (PB1 / OC1A) for 8-bit Fast PWM, and used a Timer3 CTC interrupt at 16,000 Hz to stream audio samples.
+
+Audio Conditioning & Amplifier Prototype: Wired the PAM8302 Class-D amplifier and 3W speaker using an external 5V rail with a shared common ground to the MCU, tying A- to GND and leaving SD floating. Built an RC low-pass filter and voltage divider ($10\text{ k}\Omega$ series resistor into A+, with $2.2\text{ k}\Omega$ and $10\text{ nF}$ to GND) to attenuate the 0–5V PWM output to line level and smooth out the high-frequency PWM carrier.
+
+Synchronized LED Feedback & Audio Asset Integration: Integrated the uncompressed 8-bit unsigned PCM Pikachu sound effect (pikahappy.h, 14,400 samples at 16 kHz centered at 0x80) into PROGMEM, looping it with a 20 ms silence gap (320 samples) for 3 seconds alongside a 50% duty cycle indicator LED blink (PD4, 250 ms ON / 250 ms OFF) whenever proximity is triggered.
+
+Requirement Verification (Sprint #2):
+Proximity Detection (Ultrasonic Workaround): Confirmed on hardware that objects entering within 20 cm of the HC-SR04 reliably trigger the active response loop without false triggers during idle polling (60 ms cycle).
+
+Synchronized Audio & Visual Feedback: Verified through bench testing that detecting an object simultaneously plays the Pikachu audio clip through the PAM8302 speaker and blinks the PD4 LED at a 50% duty cycle for 3 seconds before cleanly returning both outputs to idle.
+
+Observations & Debugging Notes:During initial bring-up, the speaker produced no sound even though the LED blinked for the full response window. Toggling the external 5V line on VIN produced a speaker pop, confirming the amplifier and speaker were functional and isolating the issue to the MCU-to-amp signal path.
+
+Troubleshooting revealed two key fixes: accounting for the 32-pin ATmega328PB package pinout (where PB1 is physical Pin 13 rather than Pin 15 as on 28-pin DIP variants, prompting us to output PWM on both PD6 and PB1) and ensuring a solid common ground between the external 5V supply and the microcontroller.Using a stripped-down 1 kHz square-wave beep test verified signal continuity before switching back to the 16 kHz PCM audio. Overriding CKDIV8 in software also ensured accurate microsecond echo timing and prevented slow-motion audio playback.So far, the touch input, haptic motor, ultrasonic proximity workaround, LED indicator, PAM8302 amplifier, and speaker have been functionally verified; the IR sensors (once delivered), N20 drivetrain motors, TB6612FNG driver, and solenoid remain to be integrated next.
+
+Time Reflection:Diagnosing the silent audio output (pinout offset, common ground reference, and clock prescaler settings) took longer than anticipated, whereas integrating the HC-SR04 ultrasonic workaround and switching from ADPCM to direct 8-bit PCM playback went smoothly once the analog path was verified.
+
+Artifacts:Updated firmware and Working Video #2 are available in the GitHub repository.
 
 ### Current state of project
+Current State: Both the capacitive touch-to-haptic loop (Sprint #1) and the ultrasonic proximity-to-audio/LED reaction loop (Sprint #2) are working end-to-end on bare-metal ATmega328PB firmware, and the 3D CAD model is ready for fabrication.
+
+How Tasks Fit the End Goal: Having bare-metal timers, interrupts, PWM audio output, and sensor polling proven on the ATmega328PB establishes the core hardware abstraction needed for Pikachu's interactive reactions. Validating the proximity logic with the HC-SR04 also ensures our detection state machine is ready to swap over seamlessly once the IR sensors arrive, while we move into 3D printing the enclosure and integrating the drivetrain motors.
+
+Hardware Status:
+
+Verified & Working: All initial BOM components and spares have passed 3.3V and 5V multimeter current checks. Capacitive touch sensing, haptic motor, ultrasonic proximity sensing (temporary HC-SR04 substitute), indicator LEDs, PAM8302 amplifier, and 3W speaker are functionally tested and working.
+
+Pending / In Progress: Awaiting delivery of IR sensors; N20 drivetrain motors, TB6612FNG motor driver, and solenoid remain to be functionally tested and integrated.
 
 ### Next week's plan
+Top Priority: Integrate locomotion and actuation hardware while transitioning the enclosure from CAD to physical fabrication.
+
+Action Items:
+
+Drivetrain & Actuation Integration: Functionally test and write bare-metal drivers for the N20 motors, TB6612FNG motor driver, and solenoid.
+
+IR Sensor Swap: Once delivered, functionally test the IR sensors and swap them into the existing proximity detection state machine in place of the HC-SR04 workaround.
+
+Enclosure Fabrication: Begin 3D printing the finalized CAD enclosure.
 
 ## MVP Demo
 
