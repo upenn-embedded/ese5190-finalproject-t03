@@ -232,6 +232,88 @@ IR Sensor Swap: Once delivered, functionally test the IR sensors and swap them i
 Enclosure Fabrication: Begin 3D printing the finalized CAD enclosure.  
 
 ## MVP Demo
+# Pikachu Battlebot — MVP Demo Summary
+
+## 1. System Block Diagram & Hardware Implementation
+
+```text
+[5V USB Power Bank] ──┬──> [ATmega328PB (8 MHz Bare-Metal C)]
+                      ├──> [AP2112K-3.3 LDO] ──> 3.3V Sensor Rail
+                      └──> [MOSFET-Isolated 5V] ──> N20 Motors & Solenoid (Pending)
+
+[ATmega328PB]
+  ├── PD6 / PB1 (Pins 10 / 13) ──> RC Filter (10kΩ / 2.2kΩ / 10nF) ──> PAM8302 ──> 4Ω 3W Speaker
+  ├── PD2 / PD3 (Pins 32 / 1)  ──> HC-SR04 Ultrasonic Sensor (TRIG / ECHO)
+  ├── PD4 (Pin 2)              ──> Indicator LED (220Ω to GND)
+  └── PC0 / PC5 (Pins 23 / 28) ──> CVD Tail Touch Wire & Haptic Motor (PB1)
+```
+
+* **Audio Conditioning & Amplification:** An external 5V rail (sharing a common ground with the ATmega328PB) powers the PAM8302 Class-D amplifier (`A-` tied to `GND`, `SD` floating) driving an Adafruit 1314 (4 $\Omega$, 3W) speaker. A passive voltage divider and low-pass RC filter ($10\text{ k}\Omega$ series resistor into `A+`, with $2.2\text{ k}\Omega$ and $10\text{ nF}$ to `GND`) attenuates the $0\text{--}5\text{V}$ PWM signal toward line level and removes switching noise.
+* **Ultrasonic Proximity Workaround:** Because the Sharp analog IR sensors had not yet arrived, an HC-SR04 ultrasonic sensor (`PD2` `TRIG`, `PD3` `ECHO`) was wired to handle proximity detection at a $20\text{ cm}$ threshold.
+
+---
+
+## 2. Firmware Implementation
+
+* **Clock & Timer Architecture:** Software overrides `CKDIV8` via `CLKPR` so the internal RC oscillator runs at a full $8\text{ MHz}$. `Timer0` (`PD6`/`OC0A`) and `Timer1` (`PB1`/`OC1A`) run in 8-bit Fast PWM mode (idling at mid-rail `0x80` / `128`), while a `Timer3` CTC interrupt fires at $16,000\text{ Hz}$ to stream audio samples.
+* **Audio Asset & Loop Timing:** Uncompressed 8-bit unsigned PCM data (`pikahappy.h`, $14,400$ samples in `PROGMEM`) is streamed in the `Timer3` ISR with a $20\text{ ms}$ ($320$-sample) silent gap between loops.
+* **Proximity Reaction Loop:** Polling the HC-SR04 every $60\text{ ms}$, any object detected within $20\text{ cm}$ enables the $16\text{ kHz}$ audio interrupt and toggles `PD4` every $250\text{ ms}$ ($50\%$ duty cycle) for $3\text{ seconds}$ before returning both outputs to idle.
+* **Touch Driver (Sprint #1):** Uses bare-metal Capacitive Voltage Divider (CVD) sensing on the internal ADC (`PC5` charging `PC0`) with a 16-sample moving average (`sum >> 4`) and baseline drift tracking to drive haptic feedback.
+
+---
+
+## 3. Device Demo
+
+* **Tail Touch $\rightarrow$ Haptics:** Physical contact with the tail sense wire triggers immediate haptic motor vibration and indicator LED feedback.
+* **Ultrasonic Proximity $\rightarrow$ Audio & LED Blink:** Moving an object within $20\text{ cm}$ of the HC-SR04 plays 3 seconds of 16 kHz Pikachu PCM audio through the speaker (with $20\text{ ms}$ inter-loop pauses) synchronized with a $250\text{ ms}$ ON / $250\text{ ms}$ OFF LED blink.
+
+---
+
+## 4. Software Requirements Specification (SRS) Outcomes
+
+| Requirement                            | Data Collection Method                              | Outcome                                                                      |
+| :------------------------------------- | :-------------------------------------------------- | :--------------------------------------------------------------------------- |
+| **SRS-03 (Tail Touch Haptics)**  | $10\text{ ms}$ polling loop test & video capture  | **Verified:** Reliable trigger with zero false positives.              |
+| **SRS-02 (Proximity Reaction)**  | HC-SR04 $20\text{ cm}$ bench trigger testing      | **Partial:** Audio & LED verified; motor jitter & solenoid pending.    |
+| **SRS-05 (8-Bit PCM Audio)**     | $16\text{ kHz}$ `Timer3` ISR & speaker playback | **Verified (PWM Path):** Clear playback via PWM + RC filter + PAM8302. |
+| **SRS-01 / 04 / 06 (IR & UART)** | Logic analyzer & oscilloscope traces                | **Pending:** Awaiting IR sensor delivery and Pi/ESP32 integration.     |
+
+---
+
+## 5. Hardware Requirements Specification (HRS) Outcomes
+
+| Requirement                                       | Data Collection Method                                   | Outcome                                                                             |
+| :------------------------------------------------ | :------------------------------------------------------- | :---------------------------------------------------------------------------------- |
+| **HRS-06 (Capacitive Touch)**               | ADC count drop ($>15$ counts) on contact               | **Verified:** Clean logic transition on hardware.                             |
+| **HRS-04 (Audio Amplification)**            | $1\text{ kHz}$ beep continuity & PCM playback test     | **Verified (Qualitative):** Clear audio output; formal dB measurement next.   |
+| **HRS-01 (3.3V LDO Ripple)**                | Multimeter current check ($3.3\text{V}$/$5\text{V}$) | **In Progress:** Baseline current verified; AC oscilloscope ripple test next. |
+| **HRS-02 / 03 / 05 (IR, Motors, Solenoid)** | Voltage plot, stall current, MOSFET surge probe          | **Pending:** Scheduled for drivetrain and actuator bring-up.                  |
+
+---
+
+## 6. Remaining Elements to Make the Project Whole
+
+* **Mechanical Casework:** 3D printing the completed Pikachu CAD shell, laser-cutting the acrylic base plate, and mounting the drive motors, casters, and punch arm mechanism.
+* **Drivetrain & Solenoid:** Functional testing and bare-metal drivers for the TB6612FNG dual H-bridge, N20 gear motors, and MOSFET-switched 5V punch solenoid.
+* **IR Sensors & Offloaders:** Swapping the 5 Sharp analog IR sensors into the proximity state machine, integrating Raspberry Pi camera UART tracking and the ESP32 wireless mode-selection bridge, and publishing the final GitHub Pages site.
+
+---
+
+## 7. Riskiest Remaining Part & De-Risking Plan
+
+* **Riskiest Remaining Part:** Simultaneous multi-subsystem operation—specifically $5\text{V}/3.3\text{V}$ rail sag or MCU resets caused by solenoid ($1.5\text{ A}$ surge) and motor switching currents, interrupt contention with the $16\text{ kHz}$ audio ISR, and potential delays or calibration noise on the incoming Sharp IR sensors.
+* **De-Risking Plan:**
+  * **Rail Isolation & Decoupling:** Isolate motors and solenoid on a dedicated MOSFET-switched $5\text{V}$ rail with bulk decoupling capacitors ($100\,\mu\text{F}\text{--}470\,\mu\text{F}$) and verified common grounds before full-load testing.
+  * **Staged Bring-Up:** Validate motor stall currents and solenoid pulses independently on the oscilloscope before combining them with audio and sensor loops.
+  * **Modular Sensor Abstraction:** Keep the proximity state machine decoupled so the HC-SR04 can serve as a drop-in fallback if IR sensors are delayed.
+
+---
+
+## 8. Questions & Help Needed from the Teaching Team
+
+1. **IR Sensor Status:** What is the expected arrival timeline for the Sharp analog IR sensors, and can we use ultrasonic or partial IR sensing as a fallback if delivery is delayed?
+2. **Audio Path Alignment:** Since bare-metal PWM + RC filter into the PAM8302 is already working cleanly for $16\text{ kHz}$ PCM audio, is keeping this architecture acceptable in place of the I2C DAC / DFPlayer Mini listed in the original BOM?
+3. **Lab Equipment Access:** Can we confirm availability of oscilloscopes, logic analyzers, and a decibel meter during lab hours to complete formal validation captures?
 
 ## Final Report
 
