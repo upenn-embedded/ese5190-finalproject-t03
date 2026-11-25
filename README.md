@@ -232,7 +232,6 @@ IR Sensor Swap: Once delivered, functionally test the IR sensors and swap them i
 Enclosure Fabrication: Begin 3D printing the finalized CAD enclosure.  
 
 ## MVP Demo
-# Pikachu Battlebot — MVP Demo Summary
 
 ## 1. System Block Diagram & Hardware Implementation
 
@@ -262,10 +261,16 @@ Enclosure Fabrication: Begin 3D printing the finalized CAD enclosure.
 
 ---
 
-## 3. Device Demo
+## 3. Demo Summary & Validation Results
 
-* **Tail Touch $\rightarrow$ Haptics:** Physical contact with the tail sense wire triggers immediate haptic motor vibration and indicator LED feedback.
-* **Ultrasonic Proximity $\rightarrow$ Audio & LED Blink:** Moving an object within $20\text{ cm}$ of the HC-SR04 plays 3 seconds of 16 kHz Pikachu PCM audio through the speaker (with $20\text{ ms}$ inter-loop pauses) synchronized with a $250\text{ ms}$ ON / $250\text{ ms}$ OFF LED blink.
+### Demo Summary
+
+Our MVP bench demo showcases two end-to-end bare-metal interactive feedback loops running on the ATmega328PB (recorded in Working Videos #1 and #2 in the repository):
+
+1. **Capacitive Tail Touch $\rightarrow$ Haptic & LED Response:** Touching the floating sense wire on `PC0` causes an immediate drop in the filtered CVD ADC reading past the $15$-count threshold, activating the haptic vibration motor (`PB1`) and indicator LED (`PD4`/`PB5`) with zero false triggers while idle.
+2. **Ultrasonic Proximity $\rightarrow$ Synchronized PCM Audio & LED Blink:** Moving an object within $20\text{ cm}$ of the HC-SR04 triggers a $3\text{-second}$ active response window where `Timer3` streams $16\text{ kHz}$ 8-bit PCM Pikachu audio (`pikahappy.h`) with $20\text{ ms}$ inter-loop pauses through the RC filter and PAM8302 speaker while simultaneously blinking the indicator LED (`PD4`) at a $50\%$ duty cycle ($250\text{ ms}$ ON / $250\text{ ms}$ OFF), cleanly returning to silent idle afterward.
+3. 
+https://docs.google.com/presentation/d/1Uno6IVC5IzwTclbMAxoIqjUlYb9vijNN/edit?usp=sharing&ouid=118164059429018117374&rtpof=true&sd=true
 
 ---
 
