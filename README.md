@@ -235,7 +235,7 @@ Enclosure Fabrication: Begin 3D printing the finalized CAD enclosure.
 
 ## 1. System Block Diagram & Hardware Implementation
 
-
+![MVP](MVP.png)
 
 - **Microcontroller & Clock:** Bare-metal `ATmega328PB` running at **8 MHz** using software `CLKPR` prescaler override.
 - **Mobility & Obstacle Sensing:** Front-mounted `HC-SR04` ultrasonic sensor paired with a `TB6612FNG` dual H-bridge driver powering two DC gear motors.
