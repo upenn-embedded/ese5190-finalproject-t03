@@ -320,6 +320,7 @@ For the MVP demonstration, we are showcasing the physical 3D-printed Pikachu she
 1. **Power Bank vs. Dual-Rail Isolation for Solenoid + Motors:** Our proposal specifies powering the system from a single 5V USB power bank with isolated high-current MOSFET switching, while our bench tests used a separate external battery pack for the solenoid/motors. Would the teaching team recommend keeping a dedicated battery pack for the motors/solenoid to prevent USB power bank over-current shutoff during `1.5 A` solenoid pulses?
 2. **HRS/SRS Validation Scope:** For the remaining sign-offs (`HRS-01` LDO ripple, `HRS-03` 800 mA stall test, and `HRS-04` 30 cm dB audio test), do we need to capture and submit the instrument data during demo submissions?
 
+(add image here)
 
 
 ## Final Report
