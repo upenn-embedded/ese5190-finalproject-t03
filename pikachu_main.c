@@ -1,8 +1,10 @@
-s/*
+/*
  * pikachu_main.c
  * Bare-Metal AVR C Firmware for ATmega328PB Xplained Mini (16 MHz)
  *
- * Peripherals:
+ * Peripherals (All previous GPIO assignments preserved + Audio added on D1):
+ *   - PAM8302 Audio Amplifier (via RC filter: 10k series to A+, 2.2k & 10nF to GND)
+ *       Audio PWM Out -> PD1 (D1  / OC4A - Timer4 8-bit Fast PWM @ 62.5 kHz)
  *   - TB6612FNG Dual Motor Driver (STBY tied to 5V VCC, VM = 12V)
  *       PWMA -> PB1 (D9  / OC1A)
  *       PWMB -> PB2 (D10 / OC1B)
@@ -17,7 +19,7 @@ s/*
  *       Sense Wire -> PC0 (A0)
  *       CVD Charge -> PC5 (A5)  [Leave A5 unconnected externally!]
  *   - Actuators (Low-side NMOS drivers)
- *       Solenoid Gate        -> PD7 (D7)  [Mode 1 ONLY; locked OFF in Mode 2]
+ *       Solenoid Gate        -> PD7 (D7)  [Mode 1 ONLY: plays audio FIRST, then punches]
  *       Vibration Motor Gate -> PB0 (D8)  [Active on tail touch in Mode 1 & Mode 2]
  *   - 2x Cheek/Eye LEDs
  *       LED 1 -> PD6 (D6)
@@ -25,18 +27,23 @@ s/*
  *   - Mode Toggle Push-Button (Mode 1 Stationary <-> Mode 2 Roomba Avoidance)
  *       External Button -> PB4 (D12) to GND (internal pull-up enabled)
  *       Onboard SW0     -> PB7       to GND (internal pull-up enabled)
- *       Onboard LED0    -> PB5 (D13)        (OFF = Mode 1, ON = Mode 2)
+ *       Onboard LED0    -> PB5 (D13)        (Mode / Touch diagnostic LED)
  */
 
 #define F_CPU 16000000UL
 
 #include <avr/io.h>
 #include <avr/interrupt.h>
+#include <avr/pgmspace.h>
 #include <util/delay.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include "pikahappy.h"
 
 /* ===================== PIN DEFINITIONS ===================== */
+
+// PAM8302 Audio PWM output pin (Port D - Timer4 OC4A)
+#define AUDIO_PWM_PIN       PD1     // Arduino D1  (OC4A - 8-bit PCM Audio Out)
 
 // TB6612FNG PWM pins (Port B - Timer1)
 #define PWMA_PIN            PB1     // Arduino D9  (OC1A - Left Motor Speed)
@@ -84,20 +91,26 @@ s/*
 // Capacitive touch sensitivity (ADC counts below baseline)
 #define TOUCH_THRESHOLD     15
 
-// Mode 1 Solenoid timing (protects solenoid coil from continuous overheat)
-#define SOLENOID_PULSE_MS   150     // Punch duration in ms
-#define SOLENOID_COOLDOWN_MS 1000   // Minimum rest time between punches in ms
-#define LED_HOLD_MS         300     // Keep LEDs lit smoothly after front trigger
+// Mode 1 Audio -> Solenoid sequence parameters
+// pikahappy.h is 14,400 samples @ 16 kHz = 900 ms per loop.
+// Increase AUDIO_PLAY_LOOPS to 2 or 3 if you want multiple "Pika" repeats before punching.
+#define AUDIO_PLAY_LOOPS     1      // Number of times to play clip before punching
+#define AUDIO_PAUSE_MS       20     // Silence gap at end of clip (ms)
+#define SILENCE_SAMPLES      ((PIKACHU_HAPPY_SAMPLE_RATE / 1000) * AUDIO_PAUSE_MS)
+
+#define SOLENOID_PULSE_MS    100    // Crisp punch duration right after audio finishes (ms)
+#define SOLENOID_COOLDOWN_MS 1000   // Minimum rest time after punch before re-triggering (ms)
+#define LED_HOLD_MS          300    // Keep LEDs lit briefly after punch completes (ms)
 
 // Mode 2 Roomba Obstacle Avoidance timings (ms)
-#define BRAKE_PAUSE_MS      80      // Short pause before reversing motor polarity
-#define BACKUP_TIME_MS      300     // Reverse duration when front is blocked
-#define PIVOT_90_MS         380     // Standard pivot duration (~100-120 deg bounce)
-#define PIVOT_180_MS        680     // Corner / dead-end U-turn pivot duration
-#define SIDE_AVOID_MS       220     // Quick steer-away duration for side IR grazing
+#define BRAKE_PAUSE_MS       80     // Short pause before reversing motor polarity
+#define BACKUP_TIME_MS       300    // Reverse duration when front is blocked
+#define PIVOT_90_MS          380    // Standard pivot duration (~100-120 deg bounce)
+#define PIVOT_180_MS         680    // Corner / dead-end U-turn pivot duration
+#define SIDE_AVOID_MS        220    // Quick steer-away duration for side IR grazing
 
 // Button debounce time (ms)
-#define DEBOUNCE_MS         40
+#define DEBOUNCE_MS          40
 
 /* ===================== STATE DEFINITIONS ===================== */
 
@@ -105,6 +118,13 @@ typedef enum {
     MODE_1_STATIONARY = 0,
     MODE_2_AVOIDANCE  = 1
 } robot_mode_t;
+
+typedef enum {
+    M1_IDLE = 0,
+    M1_PLAYING_AUDIO,
+    M1_PUNCHING,
+    M1_COOLDOWN
+} mode1_state_t;
 
 typedef enum {
     NAV_STARTUP_WAIT = 0,
@@ -142,6 +162,75 @@ static void timer0_millis_init(void) {
     TCCR0B = (1 << CS01) | (1 << CS00);
     OCR0A  = 249;
     TIMSK0 = (1 << OCIE0A);
+}
+
+/* ===================== 16 kHz PCM AUDIO ENGINE (Timer3 + Timer4) ===================== */
+
+static volatile uint16_t g_audio_sample_idx = 0;
+static volatile uint8_t  g_audio_loops_left = 0;
+static volatile bool     g_audio_playing    = false;
+
+// Fires at 16,000 Hz during Mode 1 audio playback
+ISR(TIMER3_COMPA_vect) {
+    uint16_t idx = g_audio_sample_idx;
+    uint8_t pwm  = 128; // Neutral mid-rail silence (0x80)
+
+    if (idx < PIKACHU_HAPPY_NUM_SAMPLES) {
+        pwm = pgm_read_byte(&PIKACHU_HAPPY_DATA[idx]);
+    }
+
+    OCR4A = pwm; // Output 8-bit PCM sample on PD1 (D1 / OC4A)
+
+    idx++;
+    if (idx >= (PIKACHU_HAPPY_NUM_SAMPLES + SILENCE_SAMPLES)) {
+        idx = 0;
+        if (g_audio_loops_left > 1) {
+            g_audio_loops_left--;
+        } else {
+            g_audio_loops_left = 0;
+            g_audio_playing    = false;
+            OCR4A              = 128;
+            TIMSK3 &= ~(1 << OCIE3A); // Stop audio ISR when finished
+        }
+    }
+    g_audio_sample_idx = idx;
+}
+
+static void audio_init(void) {
+    // Power on Timer3 (sample rate ISR) and Timer4 (PWM carrier on PD1 / OC4A)
+    PRR1 &= ~((1 << PRTIM3) | (1 << PRTIM4));
+
+    // Set PD1 (D1 / OC4A) as output
+    DDRD |= (1 << AUDIO_PWM_PIN);
+
+    // Timer4: 8-bit Fast PWM (WGM43:0 = 0b0101), non-inverting OC4A, prescaler = 1 (62.5 kHz)
+    TCCR4A = (1 << COM4A1) | (1 << WGM40);
+    TCCR4B = (1 << WGM42)  | (1 << CS40);
+    OCR4A  = 128; // Idle mid-rail silence (0x80)
+
+    // Timer3: CTC mode (WGM32 = 1), prescaler = 1 -> 16,000 Hz sample rate
+    TCCR3A = 0;
+    TCCR3B = (1 << WGM32) | (1 << CS30);
+    OCR3A  = (F_CPU / PIKACHU_HAPPY_SAMPLE_RATE) - 1; // 999 @ 16 MHz
+    TIMSK3 &= ~(1 << OCIE3A);
+}
+
+static void audio_start(uint8_t loops) {
+    if (loops == 0) loops = 1;
+    TIMSK3 &= ~(1 << OCIE3A);
+    g_audio_sample_idx = 0;
+    g_audio_loops_left = loops;
+    g_audio_playing    = true;
+    TCNT3  = 0;
+    TIMSK3 |= (1 << OCIE3A);
+}
+
+static void audio_stop(void) {
+    TIMSK3 &= ~(1 << OCIE3A);
+    g_audio_playing    = false;
+    g_audio_loops_left = 0;
+    g_audio_sample_idx = 0;
+    OCR4A = 128; // Return to silent mid-rail
 }
 
 /* ===================== TB6612FNG MOTOR DRIVER ===================== */
@@ -219,7 +308,6 @@ static void io_peripherals_init(void) {
     PORTB &= ~((1 << VIBRATION_PIN) | (1 << LED2_PIN) | (1 << MODE_LED_PIN));
 
     // Inputs: 4x LM393 IR sensors on PC1..PC4 with weak pull-ups enabled
-    // (if a sensor wire disconnects, pull-up keeps it HIGH = "clear" instead of false-triggering)
     DDRC  &= ~((1 << IR_FRONT_PIN) | (1 << IR_LEFT_PIN) | (1 << IR_RIGHT_PIN) | (1 << IR_BACK_PIN));
     PORTC |=  ((1 << IR_FRONT_PIN) | (1 << IR_LEFT_PIN) | (1 << IR_RIGHT_PIN) | (1 << IR_BACK_PIN));
 
@@ -289,13 +377,16 @@ static uint16_t read_touch_cvd(void) {
     ADMUX  = (1 << REFS0) | 5;
     _delay_us(10);
 
-    // 3. Float PC0 and switch MUX to ADC0 to share charge between S&H cap and wire
+    // 3. Critical <1 us charge-share window (protect from ISRs without delaying 16 kHz audio)
+    uint8_t sreg = SREG;
+    cli();
     DDRC  &= ~(1 << TOUCH_SENSE_PIN);
     PORTC &= ~(1 << TOUCH_SENSE_PIN);
     ADMUX  = (1 << REFS0) | 0;
-
-    // 4. Convert and return 10-bit result
     ADCSRA |= (1 << ADSC);
+    SREG = sreg;
+
+    // 4. Wait for 10-bit conversion
     while (ADCSRA & (1 << ADSC));
     return ADC;
 }
@@ -317,6 +408,7 @@ int main(void) {
 
     io_peripherals_init();
     motors_init();
+    audio_init();
     touch_adc_init();
     timer0_millis_init();
     sei();
@@ -331,13 +423,13 @@ int main(void) {
     bool btn_last_raw = false;
     uint32_t btn_debounce_ts = 0;
 
-    // Touch polling timer (every 10 ms)
+    // Touch polling & slow baseline drift timers
     uint32_t last_touch_ms = 0;
+    uint32_t last_drift_ms = 0;
 
-    // Mode 1 state variables
-    bool solenoid_active = false;
-    uint32_t solenoid_start_ms = 0;
-    uint32_t solenoid_cooldown_until = 0;
+    // Mode 1 state machine (Audio FIRST -> Solenoid PUNCH -> Cooldown)
+    mode1_state_t m1_state = M1_IDLE;
+    uint32_t m1_timer_ms = 0;
     uint32_t led_off_deadline_ms = 0;
 
     // Mode 2 Roomba navigation state variables
@@ -362,21 +454,23 @@ int main(void) {
             if (btn_stable) { // Falling edge (button pressed)
                 if (mode == MODE_1_STATIONARY) {
                     mode = MODE_2_AVOIDANCE;
-                    // Strictly disable solenoid and Mode 1 LEDs before moving
-                    solenoid_active = false;
+                    // Abort any active Mode 1 audio/punch before moving
+                    audio_stop();
+                    m1_state = M1_IDLE;
                     solenoid_set(false);
                     leds_set(false);
-                    PORTB |= (1 << MODE_LED_PIN); // Onboard LED0 ON = Mode 2
+                    PORTB |= (1 << MODE_LED_PIN);
                     motors_coast_stop();
                     nav_state = NAV_STARTUP_WAIT;
                     nav_timer_ms = now;
                 } else {
                     mode = MODE_1_STATIONARY;
                     motors_coast_stop();
-                    solenoid_active = false;
+                    audio_stop();
+                    m1_state = M1_IDLE;
                     solenoid_set(false);
                     leds_set(false);
-                    PORTB &= ~(1 << MODE_LED_PIN); // Onboard LED0 OFF = Mode 1
+                    PORTB &= ~(1 << MODE_LED_PIN);
                 }
             }
         }
@@ -387,55 +481,96 @@ int main(void) {
         if ((now - last_touch_ms) >= 10) {
             last_touch_ms = now;
             uint16_t current = read_touch_filtered();
+            bool touched = (touch_baseline > current) &&
+                           ((touch_baseline - current) > TOUCH_THRESHOLD);
 
-            if (touch_baseline > current && (touch_baseline - current) > TOUCH_THRESHOLD) {
+            if (touched) {
                 vibration_set(true);
             } else {
                 vibration_set(false);
-                // Track slow ambient capacitance drift only when solenoid isn't firing
-                if (!solenoid_active) {
+                // Track slow ambient capacitance drift every 150 ms when solenoid isn't firing
+                if (m1_state != M1_PUNCHING && (now - last_drift_ms) >= 150) {
+                    last_drift_ms = now;
                     if (current > touch_baseline) touch_baseline++;
                     else if (current < touch_baseline) touch_baseline--;
                 }
             }
+
+            // Diagnostic visual feedback on onboard LED0 (PB5 / D13)
+            bool led0_on = (mode == MODE_2_AVOIDANCE) ? !touched : touched;
+            if (led0_on) PORTB |=  (1 << MODE_LED_PIN);
+            else         PORTB &= ~(1 << MODE_LED_PIN);
         }
 
         /* -----------------------------------------------------------
          * 3. Mode-Specific Logic
          * ----------------------------------------------------------- */
         if (mode == MODE_1_STATIONARY) {
-            // Keep motors strictly stopped in Mode 1
+            /* ======== MODE 1: STATIONARY (AUDIO FIRST -> THEN PUNCH) ======== */
             motors_coast_stop();
 
             bool front_near = ir_detected(IR_FRONT_PIN);
-
-            // Turn ON the 2 LEDs when someone comes near the front IR sensor
             if (front_near) {
                 leds_set(true);
                 led_off_deadline_ms = now + LED_HOLD_MS;
-
-                // Trigger solenoid pulse if not already pulsing and cooldown has elapsed
-                if (!solenoid_active && (int32_t)(now - solenoid_cooldown_until) >= 0) {
-                    solenoid_active = true;
-                    solenoid_start_ms = now;
-                    solenoid_set(true);
-                }
-            } else {
-                if ((int32_t)(now - led_off_deadline_ms) >= 0) {
-                    leds_set(false);
-                }
             }
 
-            // End solenoid pulse after SOLENOID_PULSE_MS (150 ms) to prevent overheating
-            if (solenoid_active && (now - solenoid_start_ms) >= SOLENOID_PULSE_MS) {
-                solenoid_active = false;
-                solenoid_set(false);
-                solenoid_cooldown_until = now + SOLENOID_COOLDOWN_MS;
+            switch (m1_state) {
+                case M1_IDLE:
+                    solenoid_set(false);
+                    if (front_near) {
+                        // Step 1: Turn ON the 2 LEDs and play Pikachu audio FIRST
+                        leds_set(true);
+                        audio_start(AUDIO_PLAY_LOOPS);
+                        m1_state = M1_PLAYING_AUDIO;
+                    } else if ((int32_t)(now - led_off_deadline_ms) >= 0) {
+                        leds_set(false);
+                    }
+                    break;
+
+                case M1_PLAYING_AUDIO:
+                    // Keep LEDs ON and solenoid OFF while saying "Pika-Pika!"
+                    leds_set(true);
+                    solenoid_set(false);
+                    if (!g_audio_playing) {
+                        // Step 2: Audio finished -> immediately fire solenoid punch!
+                        solenoid_set(true);
+                        m1_timer_ms = now;
+                        m1_state = M1_PUNCHING;
+                    }
+                    break;
+
+                case M1_PUNCHING:
+                    leds_set(true);
+                    if ((now - m1_timer_ms) >= SOLENOID_PULSE_MS) {
+                        // Step 3: End solenoid pulse and enter cooldown
+                        solenoid_set(false);
+                        led_off_deadline_ms = now + LED_HOLD_MS;
+                        m1_timer_ms = now;
+                        m1_state = M1_COOLDOWN;
+                    }
+                    break;
+
+                case M1_COOLDOWN:
+                    solenoid_set(false);
+                    if (!front_near && (int32_t)(now - led_off_deadline_ms) >= 0) {
+                        leds_set(false);
+                    }
+                    if ((now - m1_timer_ms) >= SOLENOID_COOLDOWN_MS) {
+                        m1_state = M1_IDLE;
+                    }
+                    break;
+
+                default:
+                    audio_stop();
+                    solenoid_set(false);
+                    m1_state = M1_IDLE;
+                    break;
             }
 
         } else {
             /* ================= MODE 2: 2-MOTOR ROOMBA AVOIDANCE ================= */
-            // Hard safety lockout: NEVER fire solenoid in Mode 2 (prevents hitting walls)
+            // Hard safety lockout: NEVER play Mode 1 audio or fire solenoid in Mode 2
             solenoid_set(false);
             leds_set(false);
 
