@@ -1,33 +1,45 @@
 /*
  * pikachu_main.c
- * Bare-Metal AVR C Firmware for ATmega328PB Xplained Mini (16 MHz)
+ * Unified 3-Mode Bare-Metal AVR C Firmware for ATmega328PB Xplained Mini (16 MHz)
  *
- * Peripherals (All previous GPIO assignments preserved + Audio added on D1):
- *   - PAM8302 Audio Amplifier (via RC filter: 10k series to A+, 2.2k & 10nF to GND)
- *       Audio PWM Out -> PD1 (D1  / OC4A - Timer4 8-bit Fast PWM @ 62.5 kHz)
- *   - TB6612FNG Dual Motor Driver (STBY tied to 5V VCC, VM = 12V)
- *       PWMA -> PB1 (D9  / OC1A)
- *       PWMB -> PB2 (D10 / OC1B)
- *       AIN1 -> PD2 (D2),  AIN2 -> PD3 (D3)   [Left Motor]
- *       BIN1 -> PD4 (D4),  BIN2 -> PD5 (D5)   [Right Motor]
- *   - 4x LM393 IR Obstacle Sensors (Digital OUT, active-LOW by default)
- *       Front IR -> PC1 (A1)
- *       Left IR  -> PC2 (A2)
- *       Right IR -> PC3 (A3)
- *       Back IR  -> PC4 (A4)
- *   - Capacitive Touch Tail Wire (CVD using internal ADC)
- *       Sense Wire -> PC0 (A0)
- *       CVD Charge -> PC5 (A5)  [Leave A5 unconnected externally!]
- *   - Actuators (Low-side NMOS drivers)
- *       Solenoid Gate        -> PD7 (D7)  [Mode 1 ONLY: plays audio FIRST, then punches]
- *       Vibration Motor Gate -> PB0 (D8)  [Active on tail touch in Mode 1 & Mode 2]
- *   - 2x Cheek/Eye LEDs
- *       LED 1 -> PD6 (D6)
- *       LED 2 -> PB3 (D11)
- *   - Mode Toggle Push-Button (Mode 1 Stationary <-> Mode 2 Roomba Avoidance)
- *       External Button -> PB4 (D12) to GND (internal pull-up enabled)
- *       Onboard SW0     -> PB7       to GND (internal pull-up enabled)
- *       Onboard LED0    -> PB5 (D13)        (Mode / Touch diagnostic LED)
+ * Modes (cycled via Push-Button on D12 or onboard SW0):
+ *   - Mode 1 (Stationary Interactive):
+ *       * Tail capacitive touch (A0) -> Vibration motor (D8)
+ *       * Front IR (A1) -> Turns ON 2x LEDs (D6, D11), plays Pikachu audio (D1)
+ *         FIRST, and then fires Solenoid punch (D7)
+ *       * Raspberry Pi sleeps (camera OFF)
+ *   - Mode 2 (2-Motor Roomba Obstacle Avoidance):
+ *       * 4x IR sensors (Front=A1, Left=A2, Right=A3, Back=D0) drive TB6612FNG
+ *       * Tail capacitive touch (A0) -> Vibration motor (D8)
+ *       * Solenoid & Audio locked OFF; Raspberry Pi sleeps
+ *   - Mode 3 (Raspberry Pi I2C Face Following ONLY):
+ *       * ATmega wakes Raspberry Pi over I2C status byte (0x03) [and optional PE0 low]
+ *       * Raspberry Pi streams [0x01, L_lo, L_hi, R_lo, R_hi] to I2C slave 0x12
+ *       * Soft-start motor ramping + 300 ms I2C watchdog safety stop
+ *       * Nothing else operates (Touch, Vibration, Solenoid, Audio, LEDs, IRs all OFF)
+ *
+ * Complete Pinout (ATmega328PB Xplained Mini):
+ *   - D0  (PD0)         : Back IR Sensor OUT (moved from A4 to free I2C SDA!)
+ *   - D1  (PD1 / OC4A)  : PAM8302 Audio PWM Out (via RC filter to A+; A- to GND)
+ *   - D2  (PD2)         : TB6612 AIN1 (Left Motor Dir 1)
+ *   - D3  (PD3)         : TB6612 AIN2 (Left Motor Dir 2)
+ *   - D4  (PD4)         : TB6612 BIN1 (Right Motor Dir 1)
+ *   - D5  (PD5)         : TB6612 BIN2 (Right Motor Dir 2)
+ *   - D6  (PD6)         : LED 1
+ *   - D7  (PD7)         : Solenoid NMOS Gate
+ *   - D8  (PB0)         : Vibration Motor NMOS Gate
+ *   - D9  (PB1 / OC1A)  : TB6612 PWMA (Left Motor PWM)
+ *   - D10 (PB2 / OC1B)  : TB6612 PWMB (Right Motor PWM)
+ *   - D11 (PB3)         : LED 2
+ *   - D12 (PB4) + PB7   : Mode Toggle Push-Button (to GND; internal pull-up)
+ *   - D13 (PB5 / LED0)  : Onboard Status LED
+ *   - A0  (PC0 / ADC0)  : Capacitive Touch Tail Wire (CVD pre-charges internal PE2/ADC6)
+ *   - A1  (PC1)         : Front IR Sensor OUT
+ *   - A2  (PC2)         : Left IR Sensor OUT
+ *   - A3  (PC3)         : Right IR Sensor OUT
+ *   - A4  (PC4 / SDA0)  : I2C SDA -> Raspberry Pi GPIO2 (Pin 3) [5V pull-up OFF!]
+ *   - A5  (PC5 / SCL0)  : I2C SCL -> Raspberry Pi GPIO3 (Pin 5) [5V pull-up OFF!]
+ *   - PE0 (optional)    : Open-drain active-LOW Mode 3 Wakeup pin (3.3V Pi safe)
  */
 
 #define F_CPU 16000000UL
@@ -39,6 +51,17 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "pikahappy.h"
+
+/* Compatibility macros across XC8 / avr-libc TWI0 naming */
+#ifndef TWCR0
+#define TWCR0 TWCR
+#define TWSR0 TWSR
+#define TWDR0 TWDR
+#define TWAR0 TWAR
+#endif
+#ifndef TWI0_vect
+#define TWI0_vect TWI_vect
+#endif
 
 /* ===================== PIN DEFINITIONS ===================== */
 
@@ -55,26 +78,33 @@
 #define BIN1_PIN            PD4     // Arduino D4  (Right Motor Dir 1)
 #define BIN2_PIN            PD5     // Arduino D5  (Right Motor Dir 2)
 
-// LM393 IR Sensor Digital OUT pins (Port C)
+// LM393 IR Sensor Digital OUT pins (Front/Left/Right on Port C, Back on Port D0)
 #define IR_FRONT_PIN        PC1     // Arduino A1
 #define IR_LEFT_PIN         PC2     // Arduino A2
 #define IR_RIGHT_PIN        PC3     // Arduino A3
-#define IR_BACK_PIN         PC4     // Arduino A4
+#define IR_BACK_PIN         PD0     // Arduino D0  (Frees A4/PC4 for I2C SDA!)
 
 // Standard LM393 IR modules pull OUT LOW (0) when an obstacle is detected.
-// Set to 0 if your modules output HIGH when an obstacle is detected.
 #define IR_ACTIVE_LOW       1
 
-// Capacitive Touch CVD pins (Port C)
+// Capacitive Touch CVD pins:
+// Uses internal PE2 (ADC6) instead of PC5 (A5) for S&H pre-charge so A5 (SCL)
+// NEVER gets driven to 5V while connected to the 3.3V Raspberry Pi!
 #define TOUCH_SENSE_PIN     PC0     // Arduino A0 (Tail wire)
-#define TOUCH_REF_PIN       PC5     // Arduino A5 (Leave unconnected externally)
+#define TOUCH_REF_PE_PIN    PE2     // Internal ADC6 pre-charge pin (no wire needed)
+#define TOUCH_REF_ADC_CH    6
+
+// I2C Slave pins (TWI0 on Port C) + Optional Open-Drain Hardware Wakeup on PE0
+#define I2C_SDA_PIN         PC4     // Arduino A4 -> RPi GPIO2 (Pin 3)
+#define I2C_SCL_PIN         PC5     // Arduino A5 -> RPi GPIO3 (Pin 5)
+#define RPI_WAKE_PE_PIN     PE0     // Optional open-drain wakeup (LOW in Mode 3, Hi-Z otherwise)
 
 // NMOS Gate pins & LEDs
 #define SOLENOID_PIN        PD7     // Arduino D7  (Solenoid NMOS Gate)
 #define VIBRATION_PIN       PB0     // Arduino D8  (Vibration Motor NMOS Gate)
 #define LED1_PIN            PD6     // Arduino D6  (LED 1)
 #define LED2_PIN            PB3     // Arduino D11 (LED 2)
-#define MODE_LED_PIN        PB5     // Arduino D13 (Xplained Mini LED0: Mode Indicator)
+#define MODE_LED_PIN        PB5     // Arduino D13 (Xplained Mini LED0)
 
 // Mode Push-Button pins (active-LOW with internal pull-up)
 #define MODE_BTN_EXT_PIN    PB4     // Arduino D12 (External button to GND)
@@ -82,32 +112,39 @@
 
 /* ===================== TUNABLE PARAMETERS ===================== */
 
-// Motor PWM duty limits (0..255).
-// With VM = 12V and 6V motors, keep <= 120 (~5.6V effective max) to protect windings.
-#define DRIVE_SPEED         110     // Forward cruise PWM (~5.2V effective)
-#define BACKUP_SPEED        100     // Reverse PWM (~4.7V effective)
-#define TURN_SPEED          110     // Differential pivot PWM (~5.2V effective)
+// Mode 2 Motor PWM duty limits (0..255). With VM = 12V and 6V motors, keep moderate.
+#define DRIVE_SPEED          110    // Mode 2 forward cruise PWM
+#define BACKUP_SPEED         100    // Mode 2 reverse PWM
+#define TURN_SPEED           110    // Mode 2 differential pivot PWM
+
+// Mode 3 I2C Face-Following parameters (matches face_follow_i2c.py & main_i2c.c)
+#define I2C_SLAVE_ADDR       0x12
+#define CMD_MOTORS           0x01
+#define I2C_PKT_LEN          5
+#define I2C_PWM_LIMIT        150    // Max PWM magnitude allowed in Mode 3
+#define I2C_TIMEOUT_MS       300UL  // Stop motors if Pi stops sending for >300 ms
+#define RAMP_INTERVAL_MS     10     // Soft-start step interval (ms)
+#define RAMP_UP_STEP         3      // PWM increase per 10 ms step
+#define RAMP_DOWN_STEP       12     // PWM decrease per 10 ms step
 
 // Capacitive touch sensitivity (ADC counts below baseline)
-#define TOUCH_THRESHOLD     15
+#define TOUCH_THRESHOLD      15
 
 // Mode 1 Audio -> Solenoid sequence parameters
-// pikahappy.h is 14,400 samples @ 16 kHz = 900 ms per loop.
-// Increase AUDIO_PLAY_LOOPS to 2 or 3 if you want multiple "Pika" repeats before punching.
-#define AUDIO_PLAY_LOOPS     1      // Number of times to play clip before punching
-#define AUDIO_PAUSE_MS       20     // Silence gap at end of clip (ms)
+#define AUDIO_PLAY_LOOPS     1      // Number of times to play "Pika" before punching
+#define AUDIO_PAUSE_MS       20
 #define SILENCE_SAMPLES      ((PIKACHU_HAPPY_SAMPLE_RATE / 1000) * AUDIO_PAUSE_MS)
 
 #define SOLENOID_PULSE_MS    100    // Crisp punch duration right after audio finishes (ms)
-#define SOLENOID_COOLDOWN_MS 1000   // Minimum rest time after punch before re-triggering (ms)
-#define LED_HOLD_MS          300    // Keep LEDs lit briefly after punch completes (ms)
+#define SOLENOID_COOLDOWN_MS 1000   // Minimum rest time after punch (ms)
+#define LED_HOLD_MS          300
 
 // Mode 2 Roomba Obstacle Avoidance timings (ms)
-#define BRAKE_PAUSE_MS       80     // Short pause before reversing motor polarity
-#define BACKUP_TIME_MS       300    // Reverse duration when front is blocked
-#define PIVOT_90_MS          380    // Standard pivot duration (~100-120 deg bounce)
-#define PIVOT_180_MS         680    // Corner / dead-end U-turn pivot duration
-#define SIDE_AVOID_MS        220    // Quick steer-away duration for side IR grazing
+#define BRAKE_PAUSE_MS       80
+#define BACKUP_TIME_MS       300
+#define PIVOT_90_MS          380
+#define PIVOT_180_MS         680
+#define SIDE_AVOID_MS        220
 
 // Button debounce time (ms)
 #define DEBOUNCE_MS          40
@@ -115,8 +152,9 @@
 /* ===================== STATE DEFINITIONS ===================== */
 
 typedef enum {
-    MODE_1_STATIONARY = 0,
-    MODE_2_AVOIDANCE  = 1
+    MODE_1_STATIONARY  = 0,         // Reports status byte 0x01 over I2C (Pi sleeps)
+    MODE_2_AVOIDANCE   = 1,         // Reports status byte 0x02 over I2C (Pi sleeps)
+    MODE_3_FACE_FOLLOW = 2          // Reports status byte 0x03 over I2C (Pi WAKES UP!)
 } robot_mode_t;
 
 typedef enum {
@@ -137,6 +175,9 @@ typedef enum {
     NAV_BRAKE_AFTER_TURN
 } nav_state_t;
 
+// Shared with TWI0 ISR so Raspberry Pi can read active mode at any time
+static volatile uint8_t g_active_mode_byte = 0x01; // 0x01=Mode1, 0x02=Mode2, 0x03=Mode3
+
 /* ===================== 1 kHz SYSTEM TICK (Timer0) ===================== */
 
 static volatile uint32_t g_millis = 0;
@@ -156,11 +197,9 @@ static uint32_t millis_now(void) {
 
 static void timer0_millis_init(void) {
     PRR0 &= ~(1 << PRTIM0);
-    // CTC mode (WGM01 = 1), Prescaler = 64 -> 16 MHz / 64 = 250 kHz
-    // OCR0A = 249 -> 250 ticks = 1.000 ms (1 kHz)
     TCCR0A = (1 << WGM01);
     TCCR0B = (1 << CS01) | (1 << CS00);
-    OCR0A  = 249;
+    OCR0A  = 249; // 16 MHz / 64 / 250 = 1.000 kHz
     TIMSK0 = (1 << OCIE0A);
 }
 
@@ -170,10 +209,9 @@ static volatile uint16_t g_audio_sample_idx = 0;
 static volatile uint8_t  g_audio_loops_left = 0;
 static volatile bool     g_audio_playing    = false;
 
-// Fires at 16,000 Hz during Mode 1 audio playback
 ISR(TIMER3_COMPA_vect) {
     uint16_t idx = g_audio_sample_idx;
-    uint8_t pwm  = 128; // Neutral mid-rail silence (0x80)
+    uint8_t pwm  = 128;
 
     if (idx < PIKACHU_HAPPY_NUM_SAMPLES) {
         pwm = pgm_read_byte(&PIKACHU_HAPPY_DATA[idx]);
@@ -190,28 +228,25 @@ ISR(TIMER3_COMPA_vect) {
             g_audio_loops_left = 0;
             g_audio_playing    = false;
             OCR4A              = 128;
-            TIMSK3 &= ~(1 << OCIE3A); // Stop audio ISR when finished
+            TIMSK3 &= ~(1 << OCIE3A);
         }
     }
     g_audio_sample_idx = idx;
 }
 
 static void audio_init(void) {
-    // Power on Timer3 (sample rate ISR) and Timer4 (PWM carrier on PD1 / OC4A)
     PRR1 &= ~((1 << PRTIM3) | (1 << PRTIM4));
-
-    // Set PD1 (D1 / OC4A) as output
     DDRD |= (1 << AUDIO_PWM_PIN);
 
-    // Timer4: 8-bit Fast PWM (WGM43:0 = 0b0101), non-inverting OC4A, prescaler = 1 (62.5 kHz)
+    // Timer4: 8-bit Fast PWM on PD1 (OC4A), prescaler = 1 (62.5 kHz carrier)
     TCCR4A = (1 << COM4A1) | (1 << WGM40);
     TCCR4B = (1 << WGM42)  | (1 << CS40);
-    OCR4A  = 128; // Idle mid-rail silence (0x80)
+    OCR4A  = 128;
 
-    // Timer3: CTC mode (WGM32 = 1), prescaler = 1 -> 16,000 Hz sample rate
+    // Timer3: CTC mode at 16,000 Hz sample rate
     TCCR3A = 0;
     TCCR3B = (1 << WGM32) | (1 << CS30);
-    OCR3A  = (F_CPU / PIKACHU_HAPPY_SAMPLE_RATE) - 1; // 999 @ 16 MHz
+    OCR3A  = (F_CPU / PIKACHU_HAPPY_SAMPLE_RATE) - 1;
     TIMSK3 &= ~(1 << OCIE3A);
 }
 
@@ -230,7 +265,102 @@ static void audio_stop(void) {
     g_audio_playing    = false;
     g_audio_loops_left = 0;
     g_audio_sample_idx = 0;
-    OCR4A = 128; // Return to silent mid-rail
+    OCR4A = 128;
+}
+
+/* ===================== I2C SLAVE + RPI WAKEUP (TWI0) ===================== */
+
+#define TWI_ACK  ((1 << TWEN) | (1 << TWIE) | (1 << TWINT) | (1 << TWEA))
+#define TWI_NACK ((1 << TWEN) | (1 << TWIE) | (1 << TWINT))
+
+static volatile uint8_t twi_buf[I2C_PKT_LEN];
+static volatile uint8_t twi_idx = 0;
+static volatile int16_t i2c_pkt_l = 0;
+static volatile int16_t i2c_pkt_r = 0;
+static volatile bool    i2c_pkt_new = false;
+
+// Optional open-drain wakeup pin on PE0 (3.3V Pi safe: NEVER drives 5V!)
+// Mode 3 -> pulls PE0 LOW (0V); Mode 1 & 2 -> floats High-Z (Pi pulls to 3.3V)
+static inline void rpi_wake_pin_set(bool wake_active) {
+    PORTE &= ~(1 << RPI_WAKE_PE_PIN); // Keep output latch strictly 0 (never 5V!)
+    if (wake_active) {
+        DDRE |=  (1 << RPI_WAKE_PE_PIN); // Pull LOW to 0V = WAKE
+    } else {
+        DDRE &= ~(1 << RPI_WAKE_PE_PIN); // High-Z float = SLEEP
+    }
+}
+
+static void twi0_slave_init(void) {
+#ifdef PRTWI0
+    PRR0 &= ~(1 << PRTWI0);
+#elif defined(PRTWI)
+    PRR0 &= ~(1 << PRTWI);
+#endif
+    // Keep internal 5V pull-ups strictly OFF on PC4 (SDA) & PC5 (SCL)!
+    // Raspberry Pi supplies 3.3V I2C pull-ups on GPIO2 / GPIO3.
+    DDRC  &= ~((1 << I2C_SDA_PIN) | (1 << I2C_SCL_PIN));
+    PORTC &= ~((1 << I2C_SDA_PIN) | (1 << I2C_SCL_PIN));
+
+    rpi_wake_pin_set(false);
+
+    TWAR0 = (I2C_SLAVE_ADDR << 1);
+    TWCR0 = TWI_ACK;
+}
+
+ISR(TWI0_vect) {
+    switch (TWSR0 & 0xF8) {
+        /* Slave Receiver: Raspberry Pi writes [0x01, L_lo, L_hi, R_lo, R_hi] */
+        case 0x60: // SLA+W received, ACK returned
+        case 0x68:
+            twi_idx = 0;
+            TWCR0 = TWI_ACK;
+            break;
+
+        case 0x80: // Data byte received, ACK returned
+        case 0x90:
+            if (twi_idx < I2C_PKT_LEN) {
+                twi_buf[twi_idx++] = TWDR0;
+            } else {
+                (void)TWDR0;
+                twi_idx = I2C_PKT_LEN + 1;
+            }
+            TWCR0 = TWI_ACK;
+            break;
+
+        case 0x88:
+        case 0x98:
+            TWCR0 = TWI_ACK;
+            break;
+
+        case 0xA0: // STOP or repeated START
+            if (twi_idx == I2C_PKT_LEN && twi_buf[0] == CMD_MOTORS &&
+                g_active_mode_byte == 0x03) {
+                i2c_pkt_l = (int16_t)((uint16_t)twi_buf[1] | ((uint16_t)twi_buf[2] << 8));
+                i2c_pkt_r = (int16_t)((uint16_t)twi_buf[3] | ((uint16_t)twi_buf[4] << 8));
+                i2c_pkt_new = true;
+            }
+            twi_idx = 0;
+            TWCR0 = TWI_ACK;
+            break;
+
+        /* Slave Transmitter: Raspberry Pi polls 1 byte to check active mode!
+         * Replies 0x01 (Mode 1), 0x02 (Mode 2), or 0x03 (Mode 3 -> WAKE UP!) */
+        case 0xA8: // SLA+R received, ACK returned
+        case 0xB0:
+        case 0xB8:
+            TWDR0 = g_active_mode_byte;
+            TWCR0 = TWI_NACK; // Single-byte response
+            break;
+
+        case 0xC0:
+        case 0xC8:
+            TWCR0 = TWI_ACK;
+            break;
+
+        default:
+            TWCR0 = TWI_ACK | (1 << TWSTO);
+            break;
+    }
 }
 
 /* ===================== TB6612FNG MOTOR DRIVER ===================== */
@@ -239,11 +369,8 @@ static void motors_init(void) {
     DDRB |= (1 << PWMA_PIN) | (1 << PWMB_PIN);
     DDRD |= (1 << AIN1_PIN) | (1 << AIN2_PIN) | (1 << BIN1_PIN) | (1 << BIN2_PIN);
 
-    // Hold IN1=0, IN2=0 (Coast/High-Z) since STBY is tied to VCC
     PORTD &= ~((1 << AIN1_PIN) | (1 << AIN2_PIN) | (1 << BIN1_PIN) | (1 << BIN2_PIN));
 
-    // Timer1: 8-bit Fast PWM (WGM13:0 = 0b0101), non-inverting OC1A & OC1B
-    // Prescaler = 8 -> 16 MHz / (8 * 256) = ~7.81 kHz PWM
     PRR0 &= ~(1 << PRTIM1);
     TCCR1A = (1 << COM1A1) | (1 << COM1B1) | (1 << WGM10);
     TCCR1B = (1 << WGM12)  | (1 << CS11);
@@ -260,12 +387,10 @@ static void motors_coast_stop(void) {
 static void motors_short_brake(void) {
     OCR1A = 0;
     OCR1B = 0;
-    // AIN1=1, AIN2=1, BIN1=1, BIN2=1 engages TB6612FNG low-side short brake
     PORTD |= (1 << AIN1_PIN) | (1 << AIN2_PIN) | (1 << BIN1_PIN) | (1 << BIN2_PIN);
 }
 
 static void motors_forward(uint8_t left_pwm, uint8_t right_pwm) {
-    // Left FWD (AIN1=1, AIN2=0), Right FWD (BIN1=1, BIN2=0)
     PORTD = (PORTD & ~((1 << AIN2_PIN) | (1 << BIN2_PIN)))
           | (1 << AIN1_PIN) | (1 << BIN1_PIN);
     OCR1A = left_pwm;
@@ -273,7 +398,6 @@ static void motors_forward(uint8_t left_pwm, uint8_t right_pwm) {
 }
 
 static void motors_reverse(uint8_t left_pwm, uint8_t right_pwm) {
-    // Left REV (AIN1=0, AIN2=1), Right REV (BIN1=0, BIN2=1)
     PORTD = (PORTD & ~((1 << AIN1_PIN) | (1 << BIN1_PIN)))
           | (1 << AIN2_PIN) | (1 << BIN2_PIN);
     OCR1A = left_pwm;
@@ -281,7 +405,6 @@ static void motors_reverse(uint8_t left_pwm, uint8_t right_pwm) {
 }
 
 static void motors_pivot_left(uint8_t speed) {
-    // Differential zero-radius turn left: Left REV, Right FWD
     PORTD = (PORTD & ~((1 << AIN1_PIN) | (1 << BIN2_PIN)))
           | (1 << AIN2_PIN) | (1 << BIN1_PIN);
     OCR1A = speed;
@@ -289,11 +412,61 @@ static void motors_pivot_left(uint8_t speed) {
 }
 
 static void motors_pivot_right(uint8_t speed) {
-    // Differential zero-radius turn right: Left FWD, Right REV
     PORTD = (PORTD & ~((1 << AIN2_PIN) | (1 << BIN1_PIN)))
           | (1 << AIN1_PIN) | (1 << BIN2_PIN);
     OCR1A = speed;
     OCR1B = speed;
+}
+
+/* Signed motor helpers + soft-start slew for Mode 3 (from main_i2c.c) */
+static int16_t limit_i2c_pwm(int16_t v) {
+    if (v >  I2C_PWM_LIMIT) return  I2C_PWM_LIMIT;
+    if (v < -I2C_PWM_LIMIT) return -I2C_PWM_LIMIT;
+    return v;
+}
+
+static void motor_set_left_signed(int16_t v) {
+    if (v > 0) {
+        PORTD |=  (1 << AIN1_PIN);
+        PORTD &= ~(1 << AIN2_PIN);
+        OCR1A = (uint8_t)v;
+    } else if (v < 0) {
+        PORTD &= ~(1 << AIN1_PIN);
+        PORTD |=  (1 << AIN2_PIN);
+        OCR1A = (uint8_t)(-v);
+    } else {
+        PORTD &= ~((1 << AIN1_PIN) | (1 << AIN2_PIN));
+        OCR1A = 0;
+    }
+}
+
+static void motor_set_right_signed(int16_t v) {
+    if (v > 0) {
+        PORTD |=  (1 << BIN1_PIN);
+        PORTD &= ~(1 << BIN2_PIN);
+        OCR1B = (uint8_t)v;
+    } else if (v < 0) {
+        PORTD &= ~(1 << BIN1_PIN);
+        PORTD |=  (1 << BIN2_PIN);
+        OCR1B = (uint8_t)(-v);
+    } else {
+        PORTD &= ~((1 << BIN1_PIN) | (1 << BIN2_PIN));
+        OCR1B = 0;
+    }
+}
+
+static int16_t slew_step(int16_t cur, int16_t target) {
+    if (target == cur) return cur;
+    int16_t delta, step;
+    if (target > cur) {
+        delta = target - cur;
+        step  = (cur >= 0) ? RAMP_UP_STEP : RAMP_DOWN_STEP;
+        return cur + ((delta < step) ? delta : step);
+    } else {
+        delta = cur - target;
+        step  = (cur <= 0) ? RAMP_UP_STEP : RAMP_DOWN_STEP;
+        return cur - ((delta < step) ? delta : step);
+    }
 }
 
 /* ===================== IR SENSORS & GPIO ===================== */
@@ -303,24 +476,52 @@ static void io_peripherals_init(void) {
     DDRD |= (1 << SOLENOID_PIN) | (1 << LED1_PIN);
     DDRB |= (1 << VIBRATION_PIN) | (1 << LED2_PIN) | (1 << MODE_LED_PIN);
 
-    // Ensure all actuators and LEDs start OFF immediately
     PORTD &= ~((1 << SOLENOID_PIN) | (1 << LED1_PIN));
     PORTB &= ~((1 << VIBRATION_PIN) | (1 << LED2_PIN) | (1 << MODE_LED_PIN));
 
-    // Inputs: 4x LM393 IR sensors on PC1..PC4 with weak pull-ups enabled
-    DDRC  &= ~((1 << IR_FRONT_PIN) | (1 << IR_LEFT_PIN) | (1 << IR_RIGHT_PIN) | (1 << IR_BACK_PIN));
-    PORTC |=  ((1 << IR_FRONT_PIN) | (1 << IR_LEFT_PIN) | (1 << IR_RIGHT_PIN) | (1 << IR_BACK_PIN));
+    // Front, Left, Right IR sensors on PC1..PC3 with weak pull-ups
+    // (PC4 & PC5 are left untouched here for 3.3V I2C!)
+    DDRC  &= ~((1 << IR_FRONT_PIN) | (1 << IR_LEFT_PIN) | (1 << IR_RIGHT_PIN));
+    PORTC |=  ((1 << IR_FRONT_PIN) | (1 << IR_LEFT_PIN) | (1 << IR_RIGHT_PIN));
 
-    // Inputs: External mode button (PB4) and onboard Xplained Mini SW0 (PB7) with internal pull-ups
+    // Back IR sensor on PD0 (D0) as input (no extra pull-up needed; Xplained Mini + LM393 pull up)
+    DDRD  &= ~(1 << IR_BACK_PIN);
+    PORTD &= ~(1 << IR_BACK_PIN);
+
+    // External mode button (PB4 / D12) and onboard SW0 (PB7) with internal pull-ups
     DDRB  &= ~((1 << MODE_BTN_EXT_PIN) | (1 << MODE_BTN_SW0_PIN));
     PORTB |=  ((1 << MODE_BTN_EXT_PIN) | (1 << MODE_BTN_SW0_PIN));
 }
 
-static inline bool ir_detected(uint8_t pc_pin) {
+static inline bool ir_front_detected(void) {
 #if IR_ACTIVE_LOW
-    return (PINC & (1 << pc_pin)) == 0;
+    return (PINC & (1 << IR_FRONT_PIN)) == 0;
 #else
-    return (PINC & (1 << pc_pin)) != 0;
+    return (PINC & (1 << IR_FRONT_PIN)) != 0;
+#endif
+}
+
+static inline bool ir_left_detected(void) {
+#if IR_ACTIVE_LOW
+    return (PINC & (1 << IR_LEFT_PIN)) == 0;
+#else
+    return (PINC & (1 << IR_LEFT_PIN)) != 0;
+#endif
+}
+
+static inline bool ir_right_detected(void) {
+#if IR_ACTIVE_LOW
+    return (PINC & (1 << IR_RIGHT_PIN)) == 0;
+#else
+    return (PINC & (1 << IR_RIGHT_PIN)) != 0;
+#endif
+}
+
+static inline bool ir_back_detected(void) {
+#if IR_ACTIVE_LOW
+    return (PIND & (1 << IR_BACK_PIN)) == 0;
+#else
+    return (PIND & (1 << IR_BACK_PIN)) != 0;
 #endif
 }
 
@@ -335,23 +536,16 @@ static inline void leds_set(bool on) {
 }
 
 static inline void solenoid_set(bool on) {
-    if (on) {
-        PORTD |= (1 << SOLENOID_PIN);
-    } else {
-        PORTD &= ~(1 << SOLENOID_PIN);
-    }
+    if (on) PORTD |=  (1 << SOLENOID_PIN);
+    else    PORTD &= ~(1 << SOLENOID_PIN);
 }
 
 static inline void vibration_set(bool on) {
-    if (on) {
-        PORTB |= (1 << VIBRATION_PIN);
-    } else {
-        PORTB &= ~(1 << VIBRATION_PIN);
-    }
+    if (on) PORTB |=  (1 << VIBRATION_PIN);
+    else    PORTB &= ~(1 << VIBRATION_PIN);
 }
 
 static inline bool mode_button_raw_pressed(void) {
-    // Active-LOW on either external button (PB4 / D12) or onboard SW0 (PB7)
     return ((PINB & (1 << MODE_BTN_EXT_PIN)) == 0) ||
            ((PINB & (1 << MODE_BTN_SW0_PIN)) == 0);
 }
@@ -361,23 +555,23 @@ static inline bool mode_button_raw_pressed(void) {
 static void touch_adc_init(void) {
     PRR0  &= ~(1 << PRADC);
     DIDR0 |= (1 << ADC0D);
-    // Enable ADC, prescaler = 128 -> 16 MHz / 128 = 125 kHz ADC clock
     ADCSRA = (1 << ADEN) | (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);
 }
 
 static uint16_t read_touch_cvd(void) {
-    // 1. Discharge external touch wire on PC0 to GND
+    // 1. Discharge external touch wire on PC0 (A0) to GND
     DDRC  |=  (1 << TOUCH_SENSE_PIN);
     PORTC &= ~(1 << TOUCH_SENSE_PIN);
     _delay_us(10);
 
-    // 2. Pre-charge internal ADC S&H capacitor to VCC via PC5 (ADC5)
-    DDRC  |= (1 << TOUCH_REF_PIN);
-    PORTC |= (1 << TOUCH_REF_PIN);
-    ADMUX  = (1 << REFS0) | 5;
+    // 2. Pre-charge internal ADC S&H capacitor via internal PE2 (ADC6)
+    //    (Keeps PC5/A5 completely free and 3.3V-safe for Raspberry Pi I2C SCL!)
+    DDRE  |= (1 << TOUCH_REF_PE_PIN);
+    PORTE |= (1 << TOUCH_REF_PE_PIN);
+    ADMUX  = (1 << REFS0) | TOUCH_REF_ADC_CH;
     _delay_us(10);
 
-    // 3. Critical <1 us charge-share window (protect from ISRs without delaying 16 kHz audio)
+    // 3. Float PC0 and switch MUX to ADC0 inside brief critical section
     uint8_t sreg = SREG;
     cli();
     DDRC  &= ~(1 << TOUCH_SENSE_PIN);
@@ -386,7 +580,6 @@ static uint16_t read_touch_cvd(void) {
     ADCSRA |= (1 << ADSC);
     SREG = sreg;
 
-    // 4. Wait for 10-bit conversion
     while (ADCSRA & (1 << ADSC));
     return ADC;
 }
@@ -402,7 +595,6 @@ static uint16_t read_touch_filtered(void) {
 /* ===================== MAIN APPLICATION ===================== */
 
 int main(void) {
-    // Guarantee full 16 MHz operation even if CKDIV8 fuse is programmed
     CLKPR = (1 << CLKPCE);
     CLKPR = 0;
 
@@ -410,24 +602,25 @@ int main(void) {
     motors_init();
     audio_init();
     touch_adc_init();
+    twi0_slave_init();
     timer0_millis_init();
     sei();
 
-    // Let power rails settle before calibrating capacitive touch baseline
     _delay_ms(200);
     uint16_t touch_baseline = read_touch_filtered();
 
     // Mode & button debounce state
     robot_mode_t mode = MODE_1_STATIONARY;
+    g_active_mode_byte = 0x01;
     bool btn_stable = false;
     bool btn_last_raw = false;
     uint32_t btn_debounce_ts = 0;
 
-    // Touch polling & slow baseline drift timers
+    // Touch polling & drift timers (used in Mode 1 & Mode 2 only)
     uint32_t last_touch_ms = 0;
     uint32_t last_drift_ms = 0;
 
-    // Mode 1 state machine (Audio FIRST -> Solenoid PUNCH -> Cooldown)
+    // Mode 1 state variables
     mode1_state_t m1_state = M1_IDLE;
     uint32_t m1_timer_ms = 0;
     uint32_t led_off_deadline_ms = 0;
@@ -436,13 +629,21 @@ int main(void) {
     nav_state_t nav_state = NAV_STARTUP_WAIT;
     uint32_t nav_timer_ms = 0;
     uint16_t planned_turn_ms = PIVOT_90_MS;
-    bool next_turn_left = false;    // Alternates bounce direction when flat wall is ahead
+    bool next_turn_left = false;
+
+    // Mode 3 Raspberry Pi I2C Face-Following state variables
+    int16_t  m3_cur_l = 0, m3_cur_r = 0;
+    int16_t  m3_tgt_l = 0, m3_tgt_r = 0;
+    uint32_t m3_last_cmd_ms  = 0;
+    uint32_t m3_last_ramp_ms = 0;
+    uint32_t m3_led_blink_ms = 0;
+    bool     m3_stopped      = true;
 
     while (1) {
         uint32_t now = millis_now();
 
         /* -----------------------------------------------------------
-         * 1. Debounced Push-Button Mode Toggle (Mode 1 <-> Mode 2)
+         * 1. Debounced Push-Button Mode Cycle: Mode 1 -> Mode 2 -> Mode 3 -> Mode 1
          * ----------------------------------------------------------- */
         bool raw_pressed = mode_button_raw_pressed();
         if (raw_pressed != btn_last_raw) {
@@ -451,65 +652,86 @@ int main(void) {
         }
         if ((now - btn_debounce_ts) >= DEBOUNCE_MS && raw_pressed != btn_stable) {
             btn_stable = raw_pressed;
-            if (btn_stable) { // Falling edge (button pressed)
+            if (btn_stable) { // Button pressed
+                // Cleanly reset all outputs on every mode transition
+                audio_stop();
+                motors_coast_stop();
+                solenoid_set(false);
+                vibration_set(false);
+                leds_set(false);
+                m1_state = M1_IDLE;
+
                 if (mode == MODE_1_STATIONARY) {
                     mode = MODE_2_AVOIDANCE;
-                    // Abort any active Mode 1 audio/punch before moving
-                    audio_stop();
-                    m1_state = M1_IDLE;
-                    solenoid_set(false);
-                    leds_set(false);
-                    PORTB |= (1 << MODE_LED_PIN);
-                    motors_coast_stop();
+                    g_active_mode_byte = 0x02;      // Keep RPi asleep
+                    rpi_wake_pin_set(false);
+                    PORTB |= (1 << MODE_LED_PIN);   // LED0 ON in Mode 2
                     nav_state = NAV_STARTUP_WAIT;
                     nav_timer_ms = now;
+
+                } else if (mode == MODE_2_AVOIDANCE) {
+                    mode = MODE_3_FACE_FOLLOW;
+                    // Clear stale I2C packets & wake Raspberry Pi!
+                    uint8_t sreg = SREG;
+                    cli();
+                    i2c_pkt_new = false;
+                    i2c_pkt_l = 0;
+                    i2c_pkt_r = 0;
+                    g_active_mode_byte = 0x03;      // RPi wakes on next I2C poll!
+                    SREG = sreg;
+                    rpi_wake_pin_set(true);         // Also pull optional PE0 LOW
+
+                    m3_cur_l = m3_cur_r = 0;
+                    m3_tgt_l = m3_tgt_r = 0;
+                    m3_last_cmd_ms  = now;
+                    m3_last_ramp_ms = now;
+                    m3_led_blink_ms = now;
+                    m3_stopped      = true;
+
                 } else {
                     mode = MODE_1_STATIONARY;
-                    motors_coast_stop();
-                    audio_stop();
-                    m1_state = M1_IDLE;
-                    solenoid_set(false);
-                    leds_set(false);
-                    PORTB &= ~(1 << MODE_LED_PIN);
+                    g_active_mode_byte = 0x01;      // Put RPi back to sleep!
+                    rpi_wake_pin_set(false);
+                    PORTB &= ~(1 << MODE_LED_PIN);  // LED0 OFF in Mode 1
                 }
             }
         }
 
         /* -----------------------------------------------------------
-         * 2. Tail Capacitive Touch -> Vibration Motor (Active in BOTH modes)
+         * 2. Tail Capacitive Touch -> Vibration Motor (Mode 1 & Mode 2 ONLY)
          * ----------------------------------------------------------- */
-        if ((now - last_touch_ms) >= 10) {
-            last_touch_ms = now;
-            uint16_t current = read_touch_filtered();
-            bool touched = (touch_baseline > current) &&
-                           ((touch_baseline - current) > TOUCH_THRESHOLD);
+        if (mode != MODE_3_FACE_FOLLOW) {
+            if ((now - last_touch_ms) >= 10) {
+                last_touch_ms = now;
+                uint16_t current = read_touch_filtered();
+                bool touched = (touch_baseline > current) &&
+                               ((touch_baseline - current) > TOUCH_THRESHOLD);
 
-            if (touched) {
-                vibration_set(true);
-            } else {
-                vibration_set(false);
-                // Track slow ambient capacitance drift every 150 ms when solenoid isn't firing
-                if (m1_state != M1_PUNCHING && (now - last_drift_ms) >= 150) {
-                    last_drift_ms = now;
-                    if (current > touch_baseline) touch_baseline++;
-                    else if (current < touch_baseline) touch_baseline--;
+                if (touched) {
+                    vibration_set(true);
+                } else {
+                    vibration_set(false);
+                    if (m1_state != M1_PUNCHING && (now - last_drift_ms) >= 150) {
+                        last_drift_ms = now;
+                        if (current > touch_baseline) touch_baseline++;
+                        else if (current < touch_baseline) touch_baseline--;
+                    }
                 }
-            }
 
-            // Diagnostic visual feedback on onboard LED0 (PB5 / D13)
-            bool led0_on = (mode == MODE_2_AVOIDANCE) ? !touched : touched;
-            if (led0_on) PORTB |=  (1 << MODE_LED_PIN);
-            else         PORTB &= ~(1 << MODE_LED_PIN);
+                bool led0_on = (mode == MODE_2_AVOIDANCE) ? !touched : touched;
+                if (led0_on) PORTB |=  (1 << MODE_LED_PIN);
+                else         PORTB &= ~(1 << MODE_LED_PIN);
+            }
         }
 
         /* -----------------------------------------------------------
-         * 3. Mode-Specific Logic
+         * 3. Active Mode Execution
          * ----------------------------------------------------------- */
         if (mode == MODE_1_STATIONARY) {
             /* ======== MODE 1: STATIONARY (AUDIO FIRST -> THEN PUNCH) ======== */
             motors_coast_stop();
 
-            bool front_near = ir_detected(IR_FRONT_PIN);
+            bool front_near = ir_front_detected();
             if (front_near) {
                 leds_set(true);
                 led_off_deadline_ms = now + LED_HOLD_MS;
@@ -519,7 +741,6 @@ int main(void) {
                 case M1_IDLE:
                     solenoid_set(false);
                     if (front_near) {
-                        // Step 1: Turn ON the 2 LEDs and play Pikachu audio FIRST
                         leds_set(true);
                         audio_start(AUDIO_PLAY_LOOPS);
                         m1_state = M1_PLAYING_AUDIO;
@@ -529,11 +750,9 @@ int main(void) {
                     break;
 
                 case M1_PLAYING_AUDIO:
-                    // Keep LEDs ON and solenoid OFF while saying "Pika-Pika!"
                     leds_set(true);
                     solenoid_set(false);
                     if (!g_audio_playing) {
-                        // Step 2: Audio finished -> immediately fire solenoid punch!
                         solenoid_set(true);
                         m1_timer_ms = now;
                         m1_state = M1_PUNCHING;
@@ -543,7 +762,6 @@ int main(void) {
                 case M1_PUNCHING:
                     leds_set(true);
                     if ((now - m1_timer_ms) >= SOLENOID_PULSE_MS) {
-                        // Step 3: End solenoid pulse and enter cooldown
                         solenoid_set(false);
                         led_off_deadline_ms = now + LED_HOLD_MS;
                         m1_timer_ms = now;
@@ -568,20 +786,18 @@ int main(void) {
                     break;
             }
 
-        } else {
+        } else if (mode == MODE_2_AVOIDANCE) {
             /* ================= MODE 2: 2-MOTOR ROOMBA AVOIDANCE ================= */
-            // Hard safety lockout: NEVER play Mode 1 audio or fire solenoid in Mode 2
             solenoid_set(false);
             leds_set(false);
 
-            bool front_hit = ir_detected(IR_FRONT_PIN);
-            bool left_hit  = ir_detected(IR_LEFT_PIN);
-            bool right_hit = ir_detected(IR_RIGHT_PIN);
-            bool back_hit  = ir_detected(IR_BACK_PIN);
+            bool front_hit = ir_front_detected();
+            bool left_hit  = ir_left_detected();
+            bool right_hit = ir_right_detected();
+            bool back_hit  = ir_back_detected();
 
             switch (nav_state) {
                 case NAV_STARTUP_WAIT:
-                    // Short 300 ms delay after pressing mode button so hand clears robot
                     motors_coast_stop();
                     if ((now - nav_timer_ms) >= 300) {
                         nav_state = NAV_FORWARD;
@@ -590,24 +806,20 @@ int main(void) {
 
                 case NAV_FORWARD:
                     if (front_hit) {
-                        // Obstacle ahead: brake briefly before backing up
                         motors_short_brake();
                         nav_state = NAV_BRAKE_BEFORE_BACK;
                         nav_timer_ms = now;
                     } else if (left_hit && !right_hit) {
-                        // Grazing left wall: quick differential pivot right away from wall
                         motors_pivot_right(TURN_SPEED);
                         planned_turn_ms = SIDE_AVOID_MS;
                         nav_state = NAV_PIVOT_RIGHT;
                         nav_timer_ms = now;
                     } else if (right_hit && !left_hit) {
-                        // Grazing right wall: quick differential pivot left away from wall
                         motors_pivot_left(TURN_SPEED);
                         planned_turn_ms = SIDE_AVOID_MS;
                         nav_state = NAV_PIVOT_LEFT;
                         nav_timer_ms = now;
                     } else {
-                        // Path ahead is clear: cruise straight forward
                         motors_forward(DRIVE_SPEED, DRIVE_SPEED);
                     }
                     break;
@@ -615,7 +827,6 @@ int main(void) {
                 case NAV_BRAKE_BEFORE_BACK:
                     if ((now - nav_timer_ms) >= BRAKE_PAUSE_MS) {
                         if (back_hit) {
-                            // Rear obstacle already close: skip reverse and pivot immediately
                             nav_state = NAV_BRAKE_BEFORE_TURN;
                             nav_timer_ms = now;
                         } else {
@@ -627,7 +838,6 @@ int main(void) {
                     break;
 
                 case NAV_BACK_UP:
-                    // Stop backing up immediately if Back IR detects a rear wall/obstacle
                     if (back_hit || (now - nav_timer_ms) >= BACKUP_TIME_MS) {
                         motors_short_brake();
                         nav_state = NAV_BRAKE_BEFORE_TURN;
@@ -637,24 +847,19 @@ int main(void) {
 
                 case NAV_BRAKE_BEFORE_TURN:
                     if ((now - nav_timer_ms) >= BRAKE_PAUSE_MS) {
-                        // Re-sample side IRs after backing up to pick smartest turn direction
                         if (left_hit && right_hit) {
-                            // Corner / dead-end: spin ~180 degrees to escape
                             planned_turn_ms = PIVOT_180_MS;
                             motors_pivot_right(TURN_SPEED);
                             nav_state = NAV_PIVOT_RIGHT;
                         } else if (left_hit) {
-                            // Wall on left: pivot right into open space
                             planned_turn_ms = PIVOT_90_MS;
                             motors_pivot_right(TURN_SPEED);
                             nav_state = NAV_PIVOT_RIGHT;
                         } else if (right_hit) {
-                            // Wall on right: pivot left into open space
                             planned_turn_ms = PIVOT_90_MS;
                             motors_pivot_left(TURN_SPEED);
                             nav_state = NAV_PIVOT_LEFT;
                         } else {
-                            // Flat wall straight ahead: alternate left/right Roomba bounce
                             planned_turn_ms = PIVOT_90_MS;
                             if (next_turn_left) {
                                 motors_pivot_left(TURN_SPEED);
@@ -671,7 +876,6 @@ int main(void) {
 
                 case NAV_PIVOT_LEFT:
                 case NAV_PIVOT_RIGHT:
-                    // Spin until planned turn time finishes AND front is clear (capped at 1200 ms max)
                     if (((now - nav_timer_ms) >= planned_turn_ms && !front_hit) ||
                         ((now - nav_timer_ms) >= 1200)) {
                         motors_short_brake();
@@ -690,6 +894,53 @@ int main(void) {
                     motors_coast_stop();
                     nav_state = NAV_FORWARD;
                     break;
+            }
+
+        } else {
+            /* =========== MODE 3: RASPBERRY PI I2C FACE FOLLOWING ONLY =========== */
+            // Strictly keep all non-motor peripherals OFF in Mode 3
+            solenoid_set(false);
+            vibration_set(false);
+            leds_set(false);
+
+            // 1. Check for new motor packet from Raspberry Pi over I2C
+            if (i2c_pkt_new) {
+                int16_t l, r;
+                uint8_t sreg = SREG;
+                cli();
+                l = i2c_pkt_l;
+                r = i2c_pkt_r;
+                i2c_pkt_new = false;
+                SREG = sreg;
+
+                m3_tgt_l = limit_i2c_pwm(l);
+                m3_tgt_r = limit_i2c_pwm(r);
+                m3_last_cmd_ms = now;
+                m3_stopped = false;
+                PINB = (1 << MODE_LED_PIN); // Toggle LED0 on incoming packets
+            }
+
+            // 2. Soft-start slew ramping every 10 ms (lowers motor inrush on boost rail)
+            if ((now - m3_last_ramp_ms) >= RAMP_INTERVAL_MS) {
+                m3_last_ramp_ms = now;
+                m3_cur_l = slew_step(m3_cur_l, m3_tgt_l);
+                m3_cur_r = slew_step(m3_cur_r, m3_tgt_r);
+                motor_set_left_signed(m3_cur_l);
+                motor_set_right_signed(m3_cur_r);
+            }
+
+            // 3. Safety watchdog: stop motors if Pi hasn't woken up yet or stops sending
+            if (!m3_stopped && (now - m3_last_cmd_ms) > I2C_TIMEOUT_MS) {
+                motors_coast_stop();
+                m3_tgt_l = m3_tgt_r = 0;
+                m3_cur_l = m3_cur_r = 0;
+                m3_stopped = true;
+            }
+
+            // Slow 400 ms blink on LED0 while waiting for Pi wakeup/stream
+            if (m3_stopped && (now - m3_led_blink_ms) >= 400) {
+                m3_led_blink_ms = now;
+                PINB = (1 << MODE_LED_PIN);
             }
         }
     }
