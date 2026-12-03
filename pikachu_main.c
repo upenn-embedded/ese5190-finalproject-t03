@@ -132,7 +132,7 @@
 
 // Mode 1 Audio -> Solenoid sequence parameters
 #define AUDIO_PLAY_LOOPS     1      // Number of times to play "Pika" before punching
-#define AUDIO_PAUSE_MS       20
+#define AUDIO_PAUSE_MS       200
 #define SILENCE_SAMPLES      ((PIKACHU_HAPPY_SAMPLE_RATE / 1000) * AUDIO_PAUSE_MS)
 
 #define SOLENOID_PULSE_MS    100    // Crisp punch duration right after audio finishes (ms)
