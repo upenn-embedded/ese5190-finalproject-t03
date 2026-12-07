@@ -337,6 +337,7 @@ You can also view the demonstration video directly in the repository titled `Fin
   ![](internal1.jpeg)
   ![](internal2.jpeg)
   ![](internal3.jpeg)
+  
   *Internal hardware layouts showing the ATmega328PB Xplained Mini (16 MHz), Raspberry Pi 4 + OV5647 camera module, TB6612FNG dual H-bridge motor driver, PAM8302 Class-D audio amplifier with RC low-pass filter, low-side MOSFET drivers with flyback diodes for the solenoid and coin vibration motor, and isolated power rails powered using power banks.*
 
 ### 3. Results
