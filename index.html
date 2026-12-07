@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESE 5190 Final Project | Interactive Embedded Pikachu (Team 03)</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- Navigation -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="#" class="logo">ESE 5190 // <span>Team 03</span></a>
+      <ul class="nav-links">
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#architecture">Hardware</a></li>
+        <li><a href="#firmware">Firmware</a></li>
+        <li><a href="#media">Demos</a></li>
+        <li><a href="https://github.com/upenn-embedded/ese5190-finalproject-t03" target="_blank" class="btn-outline">GitHub Repo ↗</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <header class="hero">
+    <div class="container">
+      <div class="badge">University of Pennsylvania • Fall 2026</div>
+      <h1>Interactive Embedded Pikachu</h1>
+      <p class="subtitle">
+        A bare-metal ATmega328PB companion featuring capacitive touch sensing, ultrasonic proximity detection, 
+        16 kHz PWM audio playback, haptic feedback, and dual-motor locomotion.
+      </p>
+      <div class="hero-actions">
+        <a href="#media" class="btn-primary">Watch Sprint Demos</a>
+        <a href="#architecture" class="btn-secondary">Explore Architecture</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Project Overview & Key Specs -->
+  <section id="overview" class="section">
+    <div class="container">
+      <h2>Project Overview</h2>
+      <p class="section-lead">
+        Built from the register level up in bare-metal C without high-level Arduino abstractions, this project brings an interactive robotic companion to life inside a custom 3D-printed enclosure.
+      </p>
+
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-tag">MCU & Bare-Metal C</div>
+          <h3>ATmega328PB Core</h3>
+          <p>Direct register manipulation for hardware timers, interrupts, ADC channels, and deterministic real-time task scheduling.</p>
+        </div>
+        <div class="card">
+          <div class="card-tag">Multimodal Sensing</div>
+          <h3>Touch & Proximity</h3>
+          <p>Capacitive touch input paired with an HC-SR04 ultrasonic rangefinder to trigger context-aware reactions and movement.</p>
+        </div>
+        <div class="card">
+          <div class="card-tag">Audio & Actuation</div>
+          <h3>16 kHz PCM & Locomotion</h3>
+          <p>High-frequency PWM audio routed through a PAM8302 amplifier and 3W speaker, synchronized with LEDs, haptics, and N20 motors.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hardware Architecture -->
+  <section id="architecture" class="section section-alt">
+    <div class="container">
+      <h2>Hardware Architecture</h2>
+      <p class="section-lead">Subsystem breakdown and peripheral interfacing on the ATmega328PB.</p>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Subsystem</th>
+              <th>Component</th>
+              <th>Interface / Peripheral</th>
+              <th>Role</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Microcontroller</strong></td>
+              <td>ATmega328PB</td>
+              <td>16 MHz Clock, GPIO, Timers</td>
+              <td>Central state machine & real-time control</td>
+            </tr>
+            <tr>
+              <td><strong>Proximity</strong></td>
+              <td>HC-SR04 Ultrasonic</td>
+              <td>GPIO Trigger + Input Capture / Timer</td>
+              <td>Detects user approach & triggers wake/greeting</td>
+            </tr>
+            <tr>
+              <td><strong>Touch Input</strong></td>
+              <td>Capacitive Sensor Pad</td>
+              <td>ADC / Pin Change Interrupt</td>
+              <td>Detects petting/head-pat interactions</td>
+            </tr>
+            <tr>
+              <td><strong>Audio Output</strong></td>
+              <td>PAM8302 + 3W Speaker</td>
+              <td>High-Speed Timer PWM (16 kHz)</td>
+              <td>Plays synchronized PCM voice clips</td>
+            </tr>
+            <tr>
+              <td><strong>Locomotion</strong></td>
+              <td>TB6612FNG + Dual N20 Motors</td>
+              <td>Dual PWM + Direction GPIO</td>
+              <td>Differential drive movement & turning</td>
+            </tr>
+            <tr>
+              <td><strong>Feedback</strong></td>
+              <td>Cheek LEDs + Haptic Motor</td>
+              <td>PWM / Digital Output</td>
+              <td>Visual & tactile expression cues</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Firmware & Implementation Highlights -->
+  <section id="firmware" class="section">
+    <div class="container">
+      <h2>Firmware Design</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3>16 kHz PWM Audio Engine</h3>
+          <p>
+            Configured an 8-bit hardware timer in Fast PWM mode to output 16 kHz PCM audio samples without blocking sensor polling or motor control loops.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Non-Blocking Sensor Fusion</h3>
+          <p>
+            Combined interrupt-driven HC-SR04 echo pulse timing with debounced capacitive touch state transitions so audio, LEDs, and drivetrain responses stay tightly synchronized.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Media & Sprint Demos -->
+  <section id="media" class="section section-alt">
+    <div class="container">
+      <h2>Sprint Demos & Gallery</h2>
+      <p class="section-lead">Progress milestones from breadboard verification to the final 3D-printed enclosure.</p>
+
+      <div class="grid-2">
+        <div class="media-card">
+          <!-- Replace src with your YouTube embed or local MP4 path -->
+          <div class="media-placeholder">
+            <span>Embed Sprint #2 Demo Video Here</span>
+            <code>&lt;iframe src="..."&gt;&lt;/iframe&gt;</code>
+          </div>
+          <div class="media-caption">
+            <h3>Sprint #2: Proximity + 16 kHz Audio + LEDs</h3>
+            <p>Verified HC-SR04 distance triggering synchronized with 16 kHz PCM audio playback and cheek LED feedback.</p>
+          </div>
+        </div>
+
+        <div class="media-card">
+          <!-- Replace with your final enclosure / hardware photo -->
+          <div class="media-placeholder">
+            <span>Add Final Enclosure / Wiring Photo</span>
+            <code>&lt;img src="assets/final-build.jpg" alt="Final Build"&gt;</code>
+          </div>
+          <div class="media-caption">
+            <h3>Final Integration & 3D-Printed Enclosure</h3>
+            <p>Full assembly housing the ATmega328PB, PAM8302 audio stage, TB6612FNG motor driver, and N20 drivetrain.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Team & Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div>
+          <strong>Team 03 — ESE 5190: Smart Devices</strong>
+          <p>Charu Shah • [Teammate Name(s)] • University of Pennsylvania</p>
+        </div>
+        <a href="https://github.com/upenn-embedded/ese5190-finalproject-t03" target="_blank" class="btn-outline">View Source on GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>
