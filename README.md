@@ -10,9 +10,9 @@
 | Prabhmeet Singh Chilana        |   prabhm@engineering.upenn.edu         |
 | Sujal Makwana         |    sujalm@engineering.upenn.edu        |
 
-**GitHub Repository URL:https://github.com/upenn-embedded/power_rangers.git**
+**GitHub Repository URL:[https://github.com/upenn-embedded/power_rangers.git](https://github.com/upenn-embedded/ese5190-finalproject-t03.git)**
 
-**GitHub Pages Website URL:** [for final submission]*
+**GitHub Pages Website URL:** https://upenn-embedded.github.io/ese5190-finalproject-t03/*
 
 ## Final Project Proposal
 # Project Proposal
