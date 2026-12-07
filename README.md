@@ -348,6 +348,8 @@ Our unified bare-metal `ATmega328PB` firmware (`pikachu_main.c`, running at `16 
 2. **Direct `PROGMEM`-to-PWM Audio (`SRS-05`):** Instead of streaming audio over I2C to an external MCP4725 DAC, we streamed 14,400 samples of 8-bit unsigned PCM audio (`pikahappy.h`) directly from Flash (`PROGMEM`) via a `16,000 Hz` `Timer3` CTC interrupt into `Timer4` 8-bit Fast PWM (`OC4A` / `PD1`), keeping the I2C bus dedicated to vision packets.
 3. **Consolidated I2C Vision Protocol (`SRS-06`):** Instead of 8-byte ASCII UART telemetry frames, we implemented a 5-byte binary I2C Slave protocol (`0x12`, `[0x01, L_lo, L_hi, R_lo, R_hi]` at `25 Hz`) with soft-start PWM slewing and a `300 ms` safety watchdog.
 
+See videos titled SRS-03, SRS-04 and SRS-05 in the repository for the oscilloscope behavior in these scenarios.
+
 | ID | Description | Validation Outcome |
 | :--- | :--- | :--- |
 | **SRS-03** | **Capacitive Tail Touch CVD & Haptic Trigger:** Every `10 ms`, the MCU shall execute a Capacitive Voltage Divider (CVD) ADC sequence on `PC0` (`ADC0`) and drive the haptic motor gate (`PB0`) high when filtered counts drop more than `TOUCH_THRESHOLD` (`15` counts) below baseline. | **Confirmed.** Oscilloscope capture of `PC0` (`validation/srs03_capacitive_touch_cvd.mp4`) confirms periodic `10 ms` CVD charge-transfer bursts and a clear voltage drop on the sense capacitor when the tail wire is touched, immediately actuating the haptic vibration motor (`PB0`) without false triggers. |
@@ -364,6 +366,9 @@ Our hardware design successfully isolated high-current inductive actuators (two 
 | **HRS-02** | **IR Obstacle Detection Range:** The directional LM393 IR sensor modules shall reliably detect physical obstacles within `5–20 cm` and output a clean logic-low transition (`< 0.8V`) for MCU polling. *(Adapted from Sharp analog IR range specification.)* | **Confirmed.** Bench testing with a tape measure and oscilloscope (`validation/hrs02_ir_sensor_validation.jpg`, `5.00 V/div`) verified that placing an obstacle at `~2 in` (`5 cm`) transitions the LM393 output cleanly from `~5.0V` (clear) to `~0V` (detected), reliably triggering Mode 1 reactions and Mode 2 avoidance turns. |
 | **HRS-05** | **Solenoid Low-Side MOSFET Driver:** The N-channel MOSFET switching circuit (`PD7` gate with `220 Ω` gate resistor, `10 kΩ` pull-down, and flyback diode) shall safely switch the `5V` push-pull solenoid (`100 ms` pulse) without inductive voltage damage or MCU resets. | **Confirmed.** Oscilloscope capture of the solenoid MOSFET switching node (`validation/hrs05_solenoid_nmos.png`, `2.00 V/div`, `100 ns/div`) verified clean turn-on/turn-off switching (`ΔY = -4.61 V`) with inductive flyback clamped safely by the parallel diode and zero MCU brownouts. |
 | **HRS-06** | **Haptic Vibration Motor MOSFET Driver:** The low-side N-channel MOSFET circuit (`PB0` gate) shall cleanly actuate the coin vibration motor upon tail touch events without introducing supply noise onto the `ADC0` capacitive sense line. | **Confirmed.** Oscilloscope capture of the haptic MOSFET driver (`validation/hrs06_haptic_nmos.png`, `1.28 V/div`, `100 ns/div`) confirmed clean switching (`ΔY = -4.61 V`) and reliable tactile vibration feedback during Mode 1 and Mode 2 tail touches. |
+
+ ![HRS-05](5.jpeg)
+ ![HRS-06](6.jpeg)
 
 ### 4. Conclusion
 
