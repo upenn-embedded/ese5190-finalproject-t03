@@ -259,6 +259,7 @@ For the MVP demonstration, we are showcasing the physical 3D-printed Pikachu she
 1. **Default Mode (Proximity Audio & Visual Reaction):** Waving a hand within **20 cm** of the front `HC-SR04` triggers a 3-second *"Pika"* vocalization through the `PAM8302` speaker while blinking the LED at **2 Hz**.
 2. **Mode 1 (Autonomous Right-Turn Obstacle Avoidance):** Pressing the mode toggle switch disables audio, brings the `TB6612FNG` out of standby, drives both DC wheels forward, and autonomously stops and pivots right whenever an obstacle blocks the front path within **25 cm**.
 3. **Capacitive Haptics & Solenoid Bench Demo:** Touching the bare capacitive tail wire activates the coin vibration motor via MOSFET switching, and pressing the actuation button fires the punch solenoid safely on an isolated external supply rail.
+![ MVP Demo circuit](mvp-demo-circuit.jpeg)
 
 ---
 
@@ -321,20 +322,21 @@ For the MVP demonstration, we are showcasing the physical 3D-printed Pikachu she
 ## Final Report
 
 ### 1. Video
-[![Watch the demo](video-thumbnail.jpeg)]([https://drive.google.com/file/d/1GSYX_zMewyu7AjSJfwokMQIGAtAfDLzy/view?usp=sharing])
+[![Watch the Pikachu Battlebot Final Demo](thumbnail.jpeg)](https://drive.google.com/file/d/1yt_2NsbTGwBhjdtWK83QAtMgFIEnfFBi/view?usp=sharing)
 
 You can also view the demonstration video directly in the repository titled `Final-Demo-Video` (showcasing Mode 1 stationary audio/LED/solenoid reactions, Mode 2 autonomous 4-sensor IR obstacle avoidance, Mode 3 Raspberry Pi OpenCV face tracking over I2C, and capacitive tail touch haptics).
 
 ### 2. Images
 
 * **Exterior Views (Front, Side, and Rear):**
-  ![Pikachu Exterior Front](docs/exterior_front.jpg)
-  ![Pikachu Exterior Side](docs/exterior_side.jpg)
-  *Custom 3D-printed Pikachu enclosure fabricated at UPenn's RPL/AddLab, featuring illuminated eye and cheek LEDs, front-mounted hinged punch arm, 4 directional IR sensors, and capacitive tail touch wire.*
+[![Exterior](video-thumbnail.jpeg)](https://drive.google.com/file/d/1PFK_Izket4XTonP52TsjDaFVaDSA-NfF/view?usp=sharing)
+  *Custom 3D-printed Pikachu enclosure fabricated at UPenn's RPL/AddLab, spray painted and detailed face features at Tangen hall engineering studios, featuring illuminated eye and cheek LEDs, front-mounted hinged punch arm, 4 directional IR sensors, and capacitive tail touch wire.*
 
 * **Interior Electronics & Wiring Harness:**
-  ![Pikachu Interior Electronics](docs/interior_electronics.jpg)
-  *Internal hardware layout showing the ATmega328PB Xplained Mini (16 MHz), Raspberry Pi 4 + OV5647 camera module, TB6612FNG dual H-bridge motor driver, PAM8302 Class-D audio amplifier with RC low-pass filter, low-side MOSFET drivers with flyback diodes for the solenoid and coin vibration motor, and isolated power rails.*
+  !(internal1.jpeg)
+  !(internal2.jpeg)
+  !(internal3.jpeg)
+  *Internal hardware layouts showing the ATmega328PB Xplained Mini (16 MHz), Raspberry Pi 4 + OV5647 camera module, TB6612FNG dual H-bridge motor driver, PAM8302 Class-D audio amplifier with RC low-pass filter, low-side MOSFET drivers with flyback diodes for the solenoid and coin vibration motor, and isolated power rails powered using power banks.*
 
 ### 3. Results
 
