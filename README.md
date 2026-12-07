@@ -1,6 +1,6 @@
 # Final Project
 
-**Team Number:**3**
+Team Number:**3**
 
 **Team Name: Power Rangers**
 
