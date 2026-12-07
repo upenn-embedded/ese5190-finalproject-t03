@@ -6,13 +6,13 @@ Team Number:**3**
 
 | Team Member Name | Email Address       |
 |------------------|---------------------|
-| Charu Shah         |    charu26@engineering.upenn.edu        |
-| Prabhmeet Singh Chilana        |   prabhm@engineering.upenn.edu         |
-| Sujal Makwana         |    sujalm@engineering.upenn.edu        |
+| Charu Shah         | charu26@engineering.upenn.edu        |
+| Prabhmeet Singh Chilana        | prabhm@engineering.upenn.edu         |
+| Sujal Makwana         | sujalm@engineering.upenn.edu        |
 
 **GitHub Repository URL:[https://github.com/upenn-embedded/power_rangers.git](https://github.com/upenn-embedded/ese5190-finalproject-t03.git)**
 
-**GitHub Pages Website URL:** https://upenn-embedded.github.io/ese5190-finalproject-t03/*
+**GitHub Pages Website URL:** https://upenn-embedded.github.io/ese5190-finalproject-t03/
 
 ## Final Project Proposal
 # Project Proposal
@@ -79,8 +79,6 @@ The Pikachu Battlebot is an interactive, multi-modal autonomous rover designed a
 | HRS-04 | The speaker amplification circuit shall produce clear audio playback. | Measured using a decibel meter positioned 30 cm away from the speaker during "Pika Pika" sound triggers. |
 | HRS-05 | The solenoid MOSFET driver circuit shall safely pulse a 5V actuation surge current up to 1.5 A for 150 ms without thermal damage. | Verified by probing MOSFET drain voltage and current sense resistor with an oscilloscope. |
 | HRS-06 | The capacitive tail touch sensor circuit shall transition to a logic high level (> 0.7 × VCC) within 100 ms of physical contact. | Verified using an oscilloscope probe on the capacitive sensor output signal during human touch. |
-
-
 
 ## 7. Bill of Materials (BOM)
 
@@ -319,9 +317,6 @@ For the MVP demonstration, we are showcasing the physical 3D-printed Pikachu she
 
 1. **Power Bank vs. Dual-Rail Isolation for Solenoid + Motors:** Our proposal specifies powering the system from a single 5V USB power bank with isolated high-current MOSFET switching, while our bench tests used a separate external battery pack for the solenoid/motors. Would the teaching team recommend keeping a dedicated battery pack for the motors/solenoid to prevent USB power bank over-current shutoff during `1.5 A` solenoid pulses?
 2. **HRS/SRS Validation Scope:** For the remaining sign-offs (`HRS-01` LDO ripple, `HRS-03` 800 mA stall test, and `HRS-04` 30 cm dB audio test), do we need to capture and submit the instrument data during demo submissions?
-
-(add image here)
-
 
 ## Final Report
 
