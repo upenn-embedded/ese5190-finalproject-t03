@@ -328,9 +328,12 @@ tr:last-child td {
 .media-img {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
+  height: auto;
+  max-height: 460px;
+  object-fit: contain;
+  background: #090d12;
   border-bottom: 1px solid var(--border);
+  cursor: zoom-in;
 }
 
 .media-placeholder {
