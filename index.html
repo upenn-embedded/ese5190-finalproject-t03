@@ -20,7 +20,7 @@
         <li><a href="#srs">SRS Validation</a></li>
         <li><a href="#hrs">HRS Validation</a></li>
         <li><a href="#conclusion">Conclusion</a></li>
-        <li><a href="https://github.com/upenn-embedded/ese5190-finalproject-t03" target="_blank" class="btn-outline">GitHub Repo ↗</a></li>
+        <li><a href="https://github.com/upenn-embedded/ese5190-finalproject-t03" target="_blank" rel="noopener" class="btn-outline">GitHub Repo ↗</a></li>
       </ul>
     </div>
   </nav>
@@ -52,7 +52,7 @@
 
       <div class="grid-2">
         <div class="media-card">
-          <a href="https://drive.google.com/file/d/1yt_2NsbTGwBhjdtWK83QAtMgFIEnfFBi/view?usp=sharing" target="_blank">
+          <a href="https://drive.google.com/file/d/1yt_2NsbTGwBhjdtWK83QAtMgFIEnfFBi/view?usp=sharing" target="_blank" rel="noopener">
             <img src="thumbnail.jpeg" alt="Pikachu Battlebot Final Demo Video Thumbnail" class="media-img" />
           </a>
           <div class="media-caption">
@@ -79,12 +79,12 @@
     <div class="container">
       <h2>2. Exterior &amp; Interior Hardware</h2>
       <p class="section-lead">
-        Custom 3D-printed Pikachu enclosure fabricated at UPenn's RPL/AddLab and finished at Tangen Hall, paired with internal electronics and isolated power rails.
+        Custom 3D-printed Pikachu enclosure fabricated at UPenn's RPL/AddLab and finished at Tangen Hall, paired with internal power regulation, vision hardware, and actuator driver boards. Click any photo to view full size.
       </p>
 
       <div class="grid-2">
         <div class="media-card">
-          <a href="https://drive.google.com/file/d/1PFK_Izket4XTonP52TsjDaFVaDSA-NfF/view?usp=sharing" target="_blank">
+          <a href="https://drive.google.com/file/d/1PFK_Izket4XTonP52TsjDaFVaDSA-NfF/view?usp=sharing" target="_blank" rel="noopener">
             <img src="video-thumbnail.jpeg" alt="Pikachu Battlebot Exterior Views" class="media-img" />
           </a>
           <div class="media-caption">
@@ -94,26 +94,32 @@
         </div>
 
         <div class="media-card">
-          <img src="internal1.jpeg" alt="Interior Electronics Layout 1" class="media-img" />
+          <a href="internal1.jpeg" target="_blank" rel="noopener">
+            <img src="internal1.jpeg" alt="Buck Converter and Bulk Capacitor on Perfboard" class="media-img" />
+          </a>
           <div class="media-caption">
-            <h3>Interior Electronics &amp; Wiring Harness (1/3)</h3>
-            <p>ATmega328PB Xplained Mini (16 MHz), Raspberry Pi 4 + OV5647 camera, TB6612FNG driver, PAM8302 + RC filter, and MOSFET drivers with flyback diodes.</p>
+            <h3>Step-Down Buck Converter &amp; Bulk Capacitor</h3>
+            <p>Red DC-DC buck converter (<code>470</code> inductor, heatsink, and trim pot) mounted on a <code>07CM*09CM</code> perfboard with an electrolytic input capacitor and orange/white output wires.</p>
           </div>
         </div>
 
         <div class="media-card">
-          <img src="internal2.jpeg" alt="Interior Electronics Layout 2" class="media-img" />
+          <a href="internal2.jpeg" target="_blank" rel="noopener">
+            <img src="internal2.jpeg" alt="Raspberry Pi 4 and Camera Module on Bench" class="media-img" />
+          </a>
           <div class="media-caption">
-            <h3>Interior Electronics &amp; Wiring Harness (2/3)</h3>
-            <p>Internal power rail routing and peripheral interconnects inside the 3D-printed chassis.</p>
+            <h3>Raspberry Pi 4 &amp; Camera Module</h3>
+            <p>Raspberry Pi 4 with heatsink and ribbon-connected camera module alongside USB/USB-C leads and a blue sensor/interface module.</p>
           </div>
         </div>
 
         <div class="media-card">
-          <img src="internal3.jpeg" alt="Interior Electronics Layout 3" class="media-img" />
+          <a href="internal3.jpeg" target="_blank" rel="noopener">
+            <img src="internal3.jpeg" alt="Motor Driver and MOSFET Actuator Stage on Perfboard" class="media-img" />
+          </a>
           <div class="media-caption">
-            <h3>Interior Electronics &amp; Wiring Harness (3/3)</h3>
-            <p>Actuator, sensor, and logic harness layout supporting isolated high-current switching.</p>
+            <h3>Motor Driver &amp; MOSFET Actuator Stage</h3>
+            <p><code>07CM*09CM</code> perfboard carrying the motor driver module (<code>PWMA</code>, <code>AIN1</code>, <code>AIN2</code>, <code>STBY</code>, <code>Vmotor</code>), a large bulk electrolytic capacitor, and two MOSFETs with resistors and flyback diodes.</p>
           </div>
         </div>
       </div>
@@ -168,7 +174,7 @@
       <h2>4. Hardware Requirements Specification (HRS) Validation</h2>
       <p class="section-lead">
         High-current inductive actuators (two N20 gear motors, 5V push-pull solenoid, and coin vibration motor) were isolated from the 5V MCU rail and 3.3V Pi I2C bus
-        using low-side N-channel MOSFETs (220 Ω gate resistors, 10 kΩ pull-downs, flyback diodes) and keeping 5V internal pull-ups disabled on <code>PC4</code>/<code>PC5</code>.
+        using low-side N-channel MOSFETs (220 Ω gate resistors, 10 kΩ pull-downs, flyback diodes) and keeping 5V internal pull-ups disabled on <code>PC4</code>/<code>PC5</code>. Click any capture to view full size.
       </p>
 
       <div class="table-wrapper">
@@ -202,21 +208,27 @@
 
       <div class="grid-3" style="margin-top: 2rem;">
         <div class="media-card">
-          <img src="ir1.jpeg" alt="HRS-02 IR Validation Capture 1" class="media-img" />
+          <a href="ir1.jpeg" target="_blank" rel="noopener">
+            <img src="ir1.jpeg" alt="HRS-02 IR Validation Capture 1" class="media-img" />
+          </a>
           <div class="media-caption">
             <h3>HRS-02: IR Sensor Validation</h3>
             <p>Bench validation captures (<code>ir1.jpeg</code>–<code>ir4.jpeg</code>) verifying obstacle detection states.</p>
           </div>
         </div>
         <div class="media-card">
-          <img src="5.jpeg" alt="HRS-05 Solenoid MOSFET Validation" class="media-img" />
+          <a href="5.jpeg" target="_blank" rel="noopener">
+            <img src="5.jpeg" alt="HRS-05 Solenoid MOSFET Validation" class="media-img" />
+          </a>
           <div class="media-caption">
             <h3>HRS-05: Solenoid MOSFET Capture</h3>
             <p>Switching capture on <code>PD7</code> with flyback diode clamping (<code>ΔY = -4.61 V</code>).</p>
           </div>
         </div>
         <div class="media-card">
-          <img src="6.jpeg" alt="HRS-06 Haptic MOSFET Capture" class="media-img" />
+          <a href="6.jpeg" target="_blank" rel="noopener">
+            <img src="6.jpeg" alt="HRS-06 Haptic MOSFET Capture" class="media-img" />
+          </a>
           <div class="media-caption">
             <h3>HRS-06: Haptic MOSFET Capture</h3>
             <p>Switching capture on <code>PB0</code> maintaining clean <code>ADC0</code> capacitive sensing.</p>
@@ -260,7 +272,7 @@
           <strong>Team 03 (Power Rangers) — UPenn ESE 5190</strong>
           <p>Charu Shah • Prabhmeet Singh Chilana • Sujal Makwana</p>
         </div>
-        <a href="https://github.com/upenn-embedded/ese5190-finalproject-t03" target="_blank" class="btn-outline">View Repository on GitHub</a>
+        <a href="https://github.com/upenn-embedded/ese5190-finalproject-t03" target="_blank" rel="noopener" class="btn-outline">View Repository on GitHub</a>
       </div>
     </div>
   </footer>
