@@ -334,9 +334,9 @@ You can also view the demonstration video directly in the repository titled `Fin
    *Custom 3D-printed Pikachu enclosure fabricated at UPenn's RPL/AddLab, spray painted and detailed face features at Tangen hall engineering studios, featuring illuminated eye and cheek LEDs, front-mounted hinged punch arm, 4 directional IR sensors, and capacitive tail touch wire.*
 
 * **Interior Electronics & Wiring Harness:**
-  !(internal1.jpeg)
-  !(internal2.jpeg)
-  !(internal3.jpeg)
+  ![](internal1.jpeg)
+  ![](internal2.jpeg)
+  ![](internal3.jpeg)
   *Internal hardware layouts showing the ATmega328PB Xplained Mini (16 MHz), Raspberry Pi 4 + OV5647 camera module, TB6612FNG dual H-bridge motor driver, PAM8302 Class-D audio amplifier with RC low-pass filter, low-side MOSFET drivers with flyback diodes for the solenoid and coin vibration motor, and isolated power rails powered using power banks.*
 
 ### 3. Results
