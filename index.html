@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ESE 5190 Final Project | Pikachu Battlebot (Team Power Rangers)</title>
+  <title>Final Report | Pikachu Battlebot — ESE 5190 Team 03 (Power Rangers)</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -15,11 +15,11 @@
     <div class="nav-container">
       <a href="#" class="logo">ESE 5190 // <span>Power Rangers</span></a>
       <ul class="nav-links">
-        <li><a href="#overview">Overview</a></li>
-        <li><a href="#architecture">Hardware</a></li>
-        <li><a href="#firmware">Firmware & Modes</a></li>
-        <li><a href="#validation">Validation</a></li>
-        <li><a href="#media">Media</a></li>
+        <li><a href="#video">Demo Video</a></li>
+        <li><a href="#images">Hardware Photos</a></li>
+        <li><a href="#srs">SRS Validation</a></li>
+        <li><a href="#hrs">HRS Validation</a></li>
+        <li><a href="#conclusion">Conclusion</a></li>
         <li><a href="https://github.com/upenn-embedded/ese5190-finalproject-t03" target="_blank" class="btn-outline">GitHub Repo ↗</a></li>
       </ul>
     </div>
@@ -29,116 +29,107 @@
   <header class="hero">
     <div class="container">
       <div class="badge">UPenn ESE 5190 • Team 03 • Power Rangers</div>
-      <h1>Pikachu Battlebot</h1>
+      <h1>Pikachu Battlebot — Final Report</h1>
       <p class="subtitle">
-        A multi-modal autonomous rover powered by a bare-metal ATmega328PB (16 MHz) and Raspberry Pi 4 vision coprocessor,
-        featuring 4-way IR obstacle avoidance, CVD capacitive tail touch, 16 kHz PWM audio, haptic feedback, and solenoid punching.
+        Charu Shah • Prabhmeet Singh Chilana • Sujal Makwana<br />
+        Bare-metal ATmega328PB (16 MHz) &amp; Raspberry Pi 4 autonomous interactive rover.
       </p>
       <div class="hero-actions">
-        <a href="https://drive.google.com/file/d/1yt_2NsbTGwBhjdtWK83QAtMgFIEnfFBi/view?usp=sharing" target="_blank" class="btn-primary">Watch Final Demo Video ↗</a>
-        <a href="#validation" class="btn-secondary">View SRS &amp; HRS Results</a>
+        <a href="#video" class="btn-primary">Watch Final Demo (≤ 5 min)</a>
+        <a href="#srs" class="btn-secondary">SRS &amp; HRS Validation</a>
       </div>
     </div>
   </header>
 
-  <!-- Project Overview -->
-  <section id="overview" class="section">
+  <!-- 1. Final Demo Video -->
+  <section id="video" class="section">
     <div class="container">
-      <h2>Project Overview</h2>
+      <h2>1. Final Demonstration Video</h2>
       <p class="section-lead">
-        Built inside a custom 3D-printed Pikachu shell fabricated at UPenn's RPL/AddLab and finished at Tangen Hall,
-        the rover combines deterministic bare-metal C state machines with isolated power rails and offloaded OpenCV face tracking.
+        Showcasing Mode 1 stationary audio/LED/solenoid reactions, Mode 2 autonomous 4-sensor IR obstacle avoidance,
+        Mode 3 Raspberry Pi OpenCV face tracking over I2C, and capacitive tail touch haptics (also available as <code>Final-Demo-Video</code> in the repository).
       </p>
 
-      <div class="grid-3">
-        <div class="card">
-          <div class="card-tag">Mode 1 • Interactive Reaction</div>
-          <h3>Audio, LEDs &amp; Punch</h3>
-          <p>Proximity triggers 16 kHz 8-bit PCM audio (<code>pikahappy.h</code>) and LED feedback, followed by a sequenced 100 ms solenoid punch on <code>PD7</code> and CVD tail touch haptics on <code>PB0</code>.</p>
-        </div>
-        <div class="card">
-          <div class="card-tag">Mode 2 • Autonomous Navigation</div>
-          <h3>4-Sensor IR Avoidance</h3>
-          <p>Polls 4 digital LM393 IR sensors (<code>PC1–PC3</code>, <code>PD0</code>) in a non-blocking loop with <code>Timer1</code> PWM speed control (<code>PB1</code>/<code>PB2</code>), soft-start slewing, and 80 ms active motor short-braking.</p>
-        </div>
-        <div class="card">
-          <div class="card-tag">Mode 3 • Vision Offloading</div>
-          <h3>Pi 4 OpenCV Over I2C</h3>
-          <p>A Raspberry Pi 4 + OV5647 camera daemon (<code>face_follow_i2c.py</code>) polls the active mode and sends 5-byte I2C packets (<code>0x12</code> at 25 Hz) with a 300 ms safety watchdog.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Hardware Architecture -->
-  <section id="architecture" class="section section-alt">
-    <div class="container">
-      <h2>Hardware &amp; Pin Architecture</h2>
-      <p class="section-lead">Final pin assignments and isolated power rail design across the ATmega328PB Xplained Mini and peripherals.</p>
-
-      <div class="table-wrapper">
-        <table>
-          <thead>
-            <tr>
-              <th>Subsystem</th>
-              <th>Hardware / Pinout</th>
-              <th>Role &amp; Isolation Notes</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>MCU &amp; Clock</strong></td>
-              <td>ATmega328PB Xplained Mini (16 MHz)</td>
-              <td>Bare-metal C (<code>pikachu_main.c</code>), <code>PRR0</code>/<code>PRR1</code> power management, 1 ms state machines</td>
-            </tr>
-            <tr>
-              <td><strong>Audio Synthesis</strong></td>
-              <td><code>Timer3</code> CTC (16 kHz) → <code>Timer4</code> PWM (<code>PD1</code> / <code>OC4A</code>) → PAM8302 + RC filter</td>
-              <td>Streams 14,400-byte <code>PROGMEM</code> PCM clip; returns to <code>0x80</code> mid-rail silence when idle</td>
-            </tr>
-            <tr>
-              <td><strong>Capacitive Touch</strong></td>
-              <td>Tail wire on <code>PC0</code> (<code>ADC0</code>) + <code>PE2</code> (<code>ADC6</code>) pre-charge → <code>PB0</code></td>
-              <td>10 ms CVD cycle (<code>TOUCH_THRESHOLD = 15</code>); keeps <code>PC4</code>/<code>PC5</code> clear for 3.3V Pi I2C</td>
-            </tr>
-            <tr>
-              <td><strong>Drivetrain &amp; IR</strong></td>
-              <td>TB6612FNG (<code>PB1</code>/<code>PB2</code> PWM) + 2x N20 motors + 4x LM393 IR (<code>PC1–PC3</code>, <code>PD0</code>)</td>
-              <td>Detects obstacles within ~5–20 cm with soft-start PWM and 80 ms active short-braking</td>
-            </tr>
-            <tr>
-              <td><strong>Solenoid &amp; Vision</strong></td>
-              <td>5V Solenoid MOSFET on <code>PD7</code> + Pi 4 / OV5647 over I2C (<code>0x12</code>)</td>
-              <td>Flyback diodes, 220 Ω gate resistors, 10 kΩ pull-downs, and isolated power rails</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- Firmware & Design Pivots -->
-  <section id="firmware" class="section">
-    <div class="container">
-      <h2>Key Engineering Pivots</h2>
       <div class="grid-2">
-        <div class="card">
-          <h3>Pin &amp; Timer Conflict Resolution</h3>
-          <p>Resolved early pin collisions on <code>PC0</code>, <code>PD3</code>, <code>PD4</code>, and <code>PD5</code>—and prevented 5V CVD pre-charge from hitting 3.3V Pi <code>SCL</code> on <code>PC5</code>—by moving reference charging to <code>PE2</code>, audio PWM to <code>Timer4</code> (<code>PD1</code>), and rear IR sensing to <code>PD0</code>.</p>
+        <div class="media-card">
+          <a href="https://drive.google.com/file/d/1yt_2NsbTGwBhjdtWK83QAtMgFIEnfFBi/view?usp=sharing" target="_blank">
+            <img src="thumbnail.jpeg" alt="Pikachu Battlebot Final Demo Video Thumbnail" class="media-img" />
+          </a>
+          <div class="media-caption">
+            <h3>Pikachu Battlebot Final Demo</h3>
+            <p>Click the preview to open the full demonstration video on Google Drive (verify Penn Engineering / link access before grading).</p>
+          </div>
         </div>
+
         <div class="card">
-          <h3>Inductive Sequencing &amp; Protocol Consolidation</h3>
-          <p>Sequenced the 100 ms solenoid punch after PCM audio playback to prevent 5V rail brownouts, replaced external I2C DAC streaming with direct Flash-to-PWM output, and consolidated Pi face-tracking vectors onto a 5-byte I2C (<code>0x12</code>) protocol.</p>
+          <div class="card-tag">Key Demonstrated Functionality</div>
+          <h3>Multi-Modal Operation</h3>
+          <p>
+            <strong>Mode 1:</strong> Proximity-triggered 16 kHz PCM audio, LED blinking, sequenced 100 ms solenoid punch, and CVD tail touch haptics.<br /><br />
+            <strong>Mode 2:</strong> Autonomous 4-sensor IR navigation with soft-start PWM and active motor braking.<br /><br />
+            <strong>Mode 3:</strong> Raspberry Pi 4 + OV5647 face tracking streaming 5-byte I2C packets (<code>0x12</code>) at 25 Hz.
+          </p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SRS & HRS Validation -->
-  <section id="validation" class="section section-alt">
+  <!-- 2. Exterior & Interior Images -->
+  <section id="images" class="section section-alt">
     <div class="container">
-      <h2>SRS &amp; HRS Validation Summary</h2>
-      <p class="section-lead">Verified oscilloscope and bench outcomes documented in the Final Report.</p>
+      <h2>2. Exterior &amp; Interior Hardware</h2>
+      <p class="section-lead">
+        Custom 3D-printed Pikachu enclosure fabricated at UPenn's RPL/AddLab and finished at Tangen Hall, paired with internal electronics and isolated power rails.
+      </p>
+
+      <div class="grid-2">
+        <div class="media-card">
+          <a href="https://drive.google.com/file/d/1PFK_Izket4XTonP52TsjDaFVaDSA-NfF/view?usp=sharing" target="_blank">
+            <img src="video-thumbnail.jpeg" alt="Pikachu Battlebot Exterior Views" class="media-img" />
+          </a>
+          <div class="media-caption">
+            <h3>Exterior Views (Front, Side, and Rear)</h3>
+            <p>Illuminated eye and cheek LEDs, front-mounted hinged punch arm, 4 directional IR sensors, and capacitive tail touch wire.</p>
+          </div>
+        </div>
+
+        <div class="media-card">
+          <img src="internal1.jpeg" alt="Interior Electronics Layout 1" class="media-img" />
+          <div class="media-caption">
+            <h3>Interior Electronics &amp; Wiring Harness (1/3)</h3>
+            <p>ATmega328PB Xplained Mini (16 MHz), Raspberry Pi 4 + OV5647 camera, TB6612FNG driver, PAM8302 + RC filter, and MOSFET drivers with flyback diodes.</p>
+          </div>
+        </div>
+
+        <div class="media-card">
+          <img src="internal2.jpeg" alt="Interior Electronics Layout 2" class="media-img" />
+          <div class="media-caption">
+            <h3>Interior Electronics &amp; Wiring Harness (2/3)</h3>
+            <p>Internal power rail routing and peripheral interconnects inside the 3D-printed chassis.</p>
+          </div>
+        </div>
+
+        <div class="media-card">
+          <img src="internal3.jpeg" alt="Interior Electronics Layout 3" class="media-img" />
+          <div class="media-caption">
+            <h3>Interior Electronics &amp; Wiring Harness (3/3)</h3>
+            <p>Actuator, sensor, and logic harness layout supporting isolated high-current switching.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. SRS Validation -->
+  <section id="srs" class="section">
+    <div class="container">
+      <h2>3. Software Requirements Specification (SRS) Validation</h2>
+      <p class="section-lead">
+        Unified bare-metal <code>ATmega328PB</code> firmware (<code>pikachu_main.c</code> at 16 MHz) and Raspberry Pi 4 daemon (<code>face_follow_i2c.py</code>).
+        We adapted from interrupt-driven analog Sharp IR scanning to polling 4 digital LM393 IR sensors (<code>PC1–PC3</code>, <code>PD0</code>) alongside a 10 ms CVD ADC loop,
+        streamed 14,400 8-bit PCM samples (<code>pikahappy.h</code>) from <code>PROGMEM</code> via <code>Timer3</code> (16,000 Hz) into <code>Timer4</code> PWM (<code>PD1</code>),
+        and used a 5-byte binary I2C protocol (<code>0x12</code> at 25 Hz) with a 300 ms watchdog.
+      </p>
 
       <div class="table-wrapper">
         <table>
@@ -146,39 +137,24 @@
             <tr>
               <th>ID</th>
               <th>Requirement</th>
-              <th>Result</th>
+              <th>Test Method &amp; Quantified Proof of Work</th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <td><strong>SRS-03</strong></td>
-              <td>10 ms CVD capacitive tail touch sensing on <code>PC0</code> driving haptic motor on <code>PB0</code></td>
-              <td>Confirmed (<code>srs03_capacitive_touch_cvd.mp4</code>)</td>
+              <td>10 ms CVD capacitive tail touch sensing on <code>PC0</code> (<code>ADC0</code>) with <code>PE2</code> pre-charge driving haptic motor on <code>PB0</code> when drop exceeds <code>TOUCH_THRESHOLD</code> (15 counts).</td>
+              <td><strong>Confirmed.</strong> Oscilloscope capture on <code>PC0</code> (<code>validation/srs03_capacitive_touch_cvd.mp4</code>) verifies 10 ms charge-transfer bursts and clean touch actuation on <code>PB0</code> without false triggers.</td>
             </tr>
             <tr>
               <td><strong>SRS-04</strong></td>
-              <td><code>Timer1</code> PWM motor control (~7.8 kHz on <code>PB1</code>/<code>PB2</code>) for avoidance and face following</td>
-              <td>Confirmed (<code>srs04_pwm_motor_control.mp4</code>)</td>
+              <td><code>Timer1</code> hardware PWM (<code>OC1A</code> / <code>PB1</code> and <code>OC1B</code> / <code>PB2</code>) driving <code>TB6612FNG</code> during Mode 2 avoidance and Mode 3 face following.</td>
+              <td><strong>Confirmed.</strong> Oscilloscope capture at <code>100 µs/div</code> (<code>validation/srs04_pwm_motor_control.mp4</code>) confirms a <code>~7.8 kHz</code> PWM signal (<code>16 MHz / 8 / 256</code>) with variable duty cycle (<code>DRIVE_SPEED = 110</code>, <code>BACKUP_SPEED = 100</code>, <code>TURN_SPEED = 110</code>).</td>
             </tr>
             <tr>
               <td><strong>SRS-05</strong></td>
-              <td>16 kHz <code>Timer3</code> ISR streaming <code>PROGMEM</code> audio into <code>Timer4</code> Fast PWM (<code>PD1</code>)</td>
-              <td>Confirmed (<code>srs05_pikachu_voice_pwm.mp4</code>)</td>
-            </tr>
-            <tr>
-              <td><strong>HRS-02</strong></td>
-              <td>LM393 IR obstacle detection across ~5–20 cm with clean logic-low output</td>
-              <td>Confirmed (<code>hrs02_ir_sensor_validation.jpg</code>)</td>
-            </tr>
-            <tr>
-              <td><strong>HRS-05</strong></td>
-              <td>Low-side N-channel MOSFET solenoid driver (<code>PD7</code>) with flyback diode and zero MCU resets</td>
-              <td>Confirmed (<code>hrs05_solenoid_nmos.png</code>)</td>
-            </tr>
-            <tr>
-              <td><strong>HRS-06</strong></td>
-              <td>Low-side N-channel MOSFET haptic driver (<code>PB0</code>) without <code>ADC0</code> sense noise</td>
-              <td>Confirmed (<code>hrs06_haptic_nmos.png</code>)</td>
+              <td>16,000 Hz <code>Timer3</code> CTC ISR streaming 8-bit PCM audio (<code>pikahappy.h</code>) from <code>PROGMEM</code> into <code>Timer4</code> Fast PWM (<code>OC4A</code> / <code>PD1</code>), returning to <code>0x80</code> silence when idle.</td>
+              <td><strong>Confirmed.</strong> Oscilloscope capture on <code>PD1</code> at <code>10 µs/div</code> (<code>validation/srs05_pikachu_voice_pwm.mp4</code>) confirms a <code>62.5 kHz</code> (<code>16 µs</code> period) PWM carrier modulated at 16 kHz during audio and settling to 50% (<code>0x80</code>) when idle.</td>
             </tr>
           </tbody>
         </table>
@@ -186,39 +162,91 @@
     </div>
   </section>
 
-  <!-- Media Gallery -->
-  <section id="media" class="section">
+  <!-- 4. HRS Validation -->
+  <section id="hrs" class="section section-alt">
     <div class="container">
-      <h2>Hardware &amp; Validation Gallery</h2>
-      <p class="section-lead">Photos and demos already stored in your repository root.</p>
+      <h2>4. Hardware Requirements Specification (HRS) Validation</h2>
+      <p class="section-lead">
+        High-current inductive actuators (two N20 gear motors, 5V push-pull solenoid, and coin vibration motor) were isolated from the 5V MCU rail and 3.3V Pi I2C bus
+        using low-side N-channel MOSFETs (220 Ω gate resistors, 10 kΩ pull-downs, flyback diodes) and keeping 5V internal pull-ups disabled on <code>PC4</code>/<code>PC5</code>.
+      </p>
 
-      <div class="grid-3">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Requirement</th>
+              <th>Test Method &amp; Quantified Proof of Work</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>HRS-02</strong></td>
+              <td>Directional LM393 IR sensors detect obstacles across ~5–20 cm with a clean logic-low output (&lt; 0.8 V).</td>
+              <td><strong>Confirmed.</strong> Tape-measure and oscilloscope testing (<code>validation/hrs02_ir_sensor_validation.jpg</code>, <code>5.00 V/div</code>) confirmed transition from <code>~5.0 V</code> to <code>~0 V</code> at <code>~2 in</code> (<code>5 cm</code>).</td>
+            </tr>
+            <tr>
+              <td><strong>HRS-05</strong></td>
+              <td>Low-side N-channel MOSFET driver (<code>PD7</code> gate) switches the 5V push-pull solenoid (100 ms pulse) safely with flyback clamping and zero MCU resets.</td>
+              <td><strong>Confirmed.</strong> Oscilloscope capture (<code>validation/hrs05_solenoid_nmos.png</code>, <code>2.00 V/div</code>, <code>100 ns/div</code>) shows clean switching (<code>ΔY = -4.61 V</code>) with flyback diode protection and no brownouts.</td>
+            </tr>
+            <tr>
+              <td><strong>HRS-06</strong></td>
+              <td>Low-side N-channel MOSFET haptic driver (<code>PB0</code> gate) actuates the coin vibration motor without adding noise onto <code>ADC0</code>.</td>
+              <td><strong>Confirmed.</strong> Oscilloscope capture (<code>validation/hrs06_haptic_nmos.png</code>, <code>1.28 V/div</code>, <code>100 ns/div</code>) confirms clean switching (<code>ΔY = -4.61 V</code>) and reliable tail touch feedback.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-3" style="margin-top: 2rem;">
         <div class="media-card">
-          <a href="https://drive.google.com/file/d/1yt_2NsbTGwBhjdtWK83QAtMgFIEnfFBi/view?usp=sharing" target="_blank">
-            <img src="thumbnail.jpeg" alt="Pikachu Battlebot Final Demo Thumbnail" class="media-img" />
-          </a>
+          <img src="ir1.jpeg" alt="HRS-02 IR Validation Capture 1" class="media-img" />
           <div class="media-caption">
-            <h3>Final Demo Video</h3>
-            <p>Full walkthrough of Mode 1 reactions, Mode 2 IR navigation, Mode 3 Pi face tracking, and tail haptics.</p>
+            <h3>HRS-02: IR Sensor Validation</h3>
+            <p>Bench validation captures (<code>ir1.jpeg</code>–<code>ir4.jpeg</code>) verifying obstacle detection states.</p>
           </div>
         </div>
-
         <div class="media-card">
-          <a href="https://drive.google.com/file/d/1PFK_Izket4XTonP52TsjDaFVaDSA-NfF/view?usp=sharing" target="_blank">
-            <img src="video-thumbnail.jpeg" alt="Pikachu Battlebot Exterior Views" class="media-img" />
-          </a>
+          <img src="5.jpeg" alt="HRS-05 Solenoid MOSFET Validation" class="media-img" />
           <div class="media-caption">
-            <h3>3D-Printed Enclosure</h3>
-            <p>AddLab 3D-printed shell and Tangen Hall finishing with eye/cheek LEDs, punch arm, IR sensors, and tail.</p>
+            <h3>HRS-05: Solenoid MOSFET Capture</h3>
+            <p>Switching capture on <code>PD7</code> with flyback diode clamping (<code>ΔY = -4.61 V</code>).</p>
           </div>
         </div>
-
         <div class="media-card">
-          <img src="internal1.jpeg" alt="Internal Electronics and Wiring Harness" class="media-img" />
+          <img src="6.jpeg" alt="HRS-06 Haptic MOSFET Capture" class="media-img" />
           <div class="media-caption">
-            <h3>Internal Harness</h3>
-            <p>ATmega328PB Xplained Mini, Raspberry Pi 4 + OV5647, TB6612FNG, PAM8302, and isolated rails.</p>
+            <h3>HRS-06: Haptic MOSFET Capture</h3>
+            <p>Switching capture on <code>PB0</code> maintaining clean <code>ADC0</code> capacitive sensing.</p>
           </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Conclusion -->
+  <section id="conclusion" class="section">
+    <div class="container">
+      <h2>5. Conclusion &amp; Reflection</h2>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>What We Learned, What Went Well &amp; Proud Accomplishments</h3>
+          <p>
+            Moving from isolated bench modules to a multi-actuator robot inside a compact 3D-printed shell taught us how real-time timers, interrupt timing, power rail isolation, and mixed 5V/3.3V logic interact under load.
+            Our CVD touch routine on <code>ADC0</code> with <code>PE2</code> pre-charging kept <code>PC4</code>/<code>PC5</code> safe for 3.3V Raspberry Pi I2C, while non-blocking 1 ms state machines with 80 ms motor short-braking, soft-start PWM slewing, and a 300 ms I2C watchdog prevented runaway motion.
+            We are most proud of uniting Mode 1 interactive reactions, Mode 2 4-sensor IR room navigation, and Mode 3 OpenCV face tracking under a single debounced mode switch.
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>Approach Changes, Unanticipated Obstacles &amp; Next Steps</h3>
+          <p>
+            We adapted our sensor, audio, and communication plans as hardware realities emerged: resolving pin collisions on <code>PC0</code>, <code>PD3</code>, <code>PD4</code>, <code>PD5</code>, and <code>PC5</code> by moving CVD charging to <code>PE2</code>, audio PWM to <code>Timer4</code> (<code>PD1</code>), and rear IR to <code>PD0</code>; switching to 4 digital LM393 IR sensors after analog IR shipping delays; streaming <code>PROGMEM</code> PCM audio directly to PWM; sequencing the 100 ms punch after audio to avoid 5V brownouts; and using a 5-byte I2C (<code>0x12</code>) protocol with camera sleep outside Mode 3.
+            Earlier pin/timer planning and modular harnesses before final enclosure assembly would have saved integration time. Next steps include a custom 2-layer PCB with star grounding and keyed JST connectors, ESP32 wireless control, and upgrading face tracking to a quantized model such as MobileNet-SSD.
+          </p>
         </div>
       </div>
     </div>
