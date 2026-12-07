@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ESE 5190 Final Project | Interactive Embedded Pikachu (Team 03)</title>
+  <title>ESE 5190 Final Project | Pikachu Battlebot (Team Power Rangers)</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -13,12 +13,13 @@
   <!-- Navigation -->
   <nav class="navbar">
     <div class="nav-container">
-      <a href="#" class="logo">ESE 5190 // <span>Team 03</span></a>
+      <a href="#" class="logo">ESE 5190 // <span>Power Rangers</span></a>
       <ul class="nav-links">
         <li><a href="#overview">Overview</a></li>
         <li><a href="#architecture">Hardware</a></li>
-        <li><a href="#firmware">Firmware</a></li>
-        <li><a href="#media">Demos</a></li>
+        <li><a href="#firmware">Firmware & Modes</a></li>
+        <li><a href="#validation">Validation</a></li>
+        <li><a href="#media">Media</a></li>
         <li><a href="https://github.com/upenn-embedded/ese5190-finalproject-t03" target="_blank" class="btn-outline">GitHub Repo ↗</a></li>
       </ul>
     </div>
@@ -27,42 +28,43 @@
   <!-- Hero Section -->
   <header class="hero">
     <div class="container">
-      <div class="badge">University of Pennsylvania • Fall 2026</div>
-      <h1>Interactive Embedded Pikachu</h1>
+      <div class="badge">UPenn ESE 5190 • Team 03 • Power Rangers</div>
+      <h1>Pikachu Battlebot</h1>
       <p class="subtitle">
-        A bare-metal ATmega328PB companion featuring capacitive touch sensing, ultrasonic proximity detection, 
-        16 kHz PWM audio playback, haptic feedback, and dual-motor locomotion.
+        A multi-modal autonomous rover powered by a bare-metal ATmega328PB (16 MHz) and Raspberry Pi 4 vision coprocessor,
+        featuring 4-way IR obstacle avoidance, CVD capacitive tail touch, 16 kHz PWM audio, haptic feedback, and solenoid punching.
       </p>
       <div class="hero-actions">
-        <a href="#media" class="btn-primary">Watch Sprint Demos</a>
-        <a href="#architecture" class="btn-secondary">Explore Architecture</a>
+        <a href="https://drive.google.com/file/d/1yt_2NsbTGwBhjdtWK83QAtMgFIEnfFBi/view?usp=sharing" target="_blank" class="btn-primary">Watch Final Demo Video ↗</a>
+        <a href="#validation" class="btn-secondary">View SRS &amp; HRS Results</a>
       </div>
     </div>
   </header>
 
-  <!-- Project Overview & Key Specs -->
+  <!-- Project Overview -->
   <section id="overview" class="section">
     <div class="container">
       <h2>Project Overview</h2>
       <p class="section-lead">
-        Built from the register level up in bare-metal C without high-level Arduino abstractions, this project brings an interactive robotic companion to life inside a custom 3D-printed enclosure.
+        Built inside a custom 3D-printed Pikachu shell fabricated at UPenn's RPL/AddLab and finished at Tangen Hall,
+        the rover combines deterministic bare-metal C state machines with isolated power rails and offloaded OpenCV face tracking.
       </p>
 
       <div class="grid-3">
         <div class="card">
-          <div class="card-tag">MCU & Bare-Metal C</div>
-          <h3>ATmega328PB Core</h3>
-          <p>Direct register manipulation for hardware timers, interrupts, ADC channels, and deterministic real-time task scheduling.</p>
+          <div class="card-tag">Mode 1 • Interactive Reaction</div>
+          <h3>Audio, LEDs &amp; Punch</h3>
+          <p>Proximity triggers 16 kHz 8-bit PCM audio (<code>pikahappy.h</code>) and LED feedback, followed by a sequenced 100 ms solenoid punch on <code>PD7</code> and CVD tail touch haptics on <code>PB0</code>.</p>
         </div>
         <div class="card">
-          <div class="card-tag">Multimodal Sensing</div>
-          <h3>Touch & Proximity</h3>
-          <p>Capacitive touch input paired with an HC-SR04 ultrasonic rangefinder to trigger context-aware reactions and movement.</p>
+          <div class="card-tag">Mode 2 • Autonomous Navigation</div>
+          <h3>4-Sensor IR Avoidance</h3>
+          <p>Polls 4 digital LM393 IR sensors (<code>PC1–PC3</code>, <code>PD0</code>) in a non-blocking loop with <code>Timer1</code> PWM speed control (<code>PB1</code>/<code>PB2</code>), soft-start slewing, and 80 ms active motor short-braking.</p>
         </div>
         <div class="card">
-          <div class="card-tag">Audio & Actuation</div>
-          <h3>16 kHz PCM & Locomotion</h3>
-          <p>High-frequency PWM audio routed through a PAM8302 amplifier and 3W speaker, synchronized with LEDs, haptics, and N20 motors.</p>
+          <div class="card-tag">Mode 3 • Vision Offloading</div>
+          <h3>Pi 4 OpenCV Over I2C</h3>
+          <p>A Raspberry Pi 4 + OV5647 camera daemon (<code>face_follow_i2c.py</code>) polls the active mode and sends 5-byte I2C packets (<code>0x12</code> at 25 Hz) with a 300 ms safety watchdog.</p>
         </div>
       </div>
     </div>
@@ -71,55 +73,43 @@
   <!-- Hardware Architecture -->
   <section id="architecture" class="section section-alt">
     <div class="container">
-      <h2>Hardware Architecture</h2>
-      <p class="section-lead">Subsystem breakdown and peripheral interfacing on the ATmega328PB.</p>
+      <h2>Hardware &amp; Pin Architecture</h2>
+      <p class="section-lead">Final pin assignments and isolated power rail design across the ATmega328PB Xplained Mini and peripherals.</p>
 
       <div class="table-wrapper">
         <table>
           <thead>
             <tr>
               <th>Subsystem</th>
-              <th>Component</th>
-              <th>Interface / Peripheral</th>
-              <th>Role</th>
+              <th>Hardware / Pinout</th>
+              <th>Role &amp; Isolation Notes</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Microcontroller</strong></td>
-              <td>ATmega328PB</td>
-              <td>16 MHz Clock, GPIO, Timers</td>
-              <td>Central state machine & real-time control</td>
+              <td><strong>MCU &amp; Clock</strong></td>
+              <td>ATmega328PB Xplained Mini (16 MHz)</td>
+              <td>Bare-metal C (<code>pikachu_main.c</code>), <code>PRR0</code>/<code>PRR1</code> power management, 1 ms state machines</td>
             </tr>
             <tr>
-              <td><strong>Proximity</strong></td>
-              <td>HC-SR04 Ultrasonic</td>
-              <td>GPIO Trigger + Input Capture / Timer</td>
-              <td>Detects user approach & triggers wake/greeting</td>
+              <td><strong>Audio Synthesis</strong></td>
+              <td><code>Timer3</code> CTC (16 kHz) → <code>Timer4</code> PWM (<code>PD1</code> / <code>OC4A</code>) → PAM8302 + RC filter</td>
+              <td>Streams 14,400-byte <code>PROGMEM</code> PCM clip; returns to <code>0x80</code> mid-rail silence when idle</td>
             </tr>
             <tr>
-              <td><strong>Touch Input</strong></td>
-              <td>Capacitive Sensor Pad</td>
-              <td>ADC / Pin Change Interrupt</td>
-              <td>Detects petting/head-pat interactions</td>
+              <td><strong>Capacitive Touch</strong></td>
+              <td>Tail wire on <code>PC0</code> (<code>ADC0</code>) + <code>PE2</code> (<code>ADC6</code>) pre-charge → <code>PB0</code></td>
+              <td>10 ms CVD cycle (<code>TOUCH_THRESHOLD = 15</code>); keeps <code>PC4</code>/<code>PC5</code> clear for 3.3V Pi I2C</td>
             </tr>
             <tr>
-              <td><strong>Audio Output</strong></td>
-              <td>PAM8302 + 3W Speaker</td>
-              <td>High-Speed Timer PWM (16 kHz)</td>
-              <td>Plays synchronized PCM voice clips</td>
+              <td><strong>Drivetrain &amp; IR</strong></td>
+              <td>TB6612FNG (<code>PB1</code>/<code>PB2</code> PWM) + 2x N20 motors + 4x LM393 IR (<code>PC1–PC3</code>, <code>PD0</code>)</td>
+              <td>Detects obstacles within ~5–20 cm with soft-start PWM and 80 ms active short-braking</td>
             </tr>
             <tr>
-              <td><strong>Locomotion</strong></td>
-              <td>TB6612FNG + Dual N20 Motors</td>
-              <td>Dual PWM + Direction GPIO</td>
-              <td>Differential drive movement & turning</td>
-            </tr>
-            <tr>
-              <td><strong>Feedback</strong></td>
-              <td>Cheek LEDs + Haptic Motor</td>
-              <td>PWM / Digital Output</td>
-              <td>Visual & tactile expression cues</td>
+              <td><strong>Solenoid &amp; Vision</strong></td>
+              <td>5V Solenoid MOSFET on <code>PD7</code> + Pi 4 / OV5647 over I2C (<code>0x12</code>)</td>
+              <td>Flyback diodes, 220 Ω gate resistors, 10 kΩ pull-downs, and isolated power rails</td>
             </tr>
           </tbody>
         </table>
@@ -127,70 +117,122 @@
     </div>
   </section>
 
-  <!-- Firmware & Implementation Highlights -->
+  <!-- Firmware & Design Pivots -->
   <section id="firmware" class="section">
     <div class="container">
-      <h2>Firmware Design</h2>
+      <h2>Key Engineering Pivots</h2>
       <div class="grid-2">
         <div class="card">
-          <h3>16 kHz PWM Audio Engine</h3>
-          <p>
-            Configured an 8-bit hardware timer in Fast PWM mode to output 16 kHz PCM audio samples without blocking sensor polling or motor control loops.
-          </p>
+          <h3>Pin &amp; Timer Conflict Resolution</h3>
+          <p>Resolved early pin collisions on <code>PC0</code>, <code>PD3</code>, <code>PD4</code>, and <code>PD5</code>—and prevented 5V CVD pre-charge from hitting 3.3V Pi <code>SCL</code> on <code>PC5</code>—by moving reference charging to <code>PE2</code>, audio PWM to <code>Timer4</code> (<code>PD1</code>), and rear IR sensing to <code>PD0</code>.</p>
         </div>
         <div class="card">
-          <h3>Non-Blocking Sensor Fusion</h3>
-          <p>
-            Combined interrupt-driven HC-SR04 echo pulse timing with debounced capacitive touch state transitions so audio, LEDs, and drivetrain responses stay tightly synchronized.
-          </p>
+          <h3>Inductive Sequencing &amp; Protocol Consolidation</h3>
+          <p>Sequenced the 100 ms solenoid punch after PCM audio playback to prevent 5V rail brownouts, replaced external I2C DAC streaming with direct Flash-to-PWM output, and consolidated Pi face-tracking vectors onto a 5-byte I2C (<code>0x12</code>) protocol.</p>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Media & Sprint Demos -->
-  <section id="media" class="section section-alt">
+  <!-- SRS & HRS Validation -->
+  <section id="validation" class="section section-alt">
     <div class="container">
-      <h2>Sprint Demos & Gallery</h2>
-      <p class="section-lead">Progress milestones from breadboard verification to the final 3D-printed enclosure.</p>
+      <h2>SRS &amp; HRS Validation Summary</h2>
+      <p class="section-lead">Verified oscilloscope and bench outcomes documented in the Final Report.</p>
 
-      <div class="grid-2">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Requirement</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>SRS-03</strong></td>
+              <td>10 ms CVD capacitive tail touch sensing on <code>PC0</code> driving haptic motor on <code>PB0</code></td>
+              <td>Confirmed (<code>srs03_capacitive_touch_cvd.mp4</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>SRS-04</strong></td>
+              <td><code>Timer1</code> PWM motor control (~7.8 kHz on <code>PB1</code>/<code>PB2</code>) for avoidance and face following</td>
+              <td>Confirmed (<code>srs04_pwm_motor_control.mp4</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>SRS-05</strong></td>
+              <td>16 kHz <code>Timer3</code> ISR streaming <code>PROGMEM</code> audio into <code>Timer4</code> Fast PWM (<code>PD1</code>)</td>
+              <td>Confirmed (<code>srs05_pikachu_voice_pwm.mp4</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>HRS-02</strong></td>
+              <td>LM393 IR obstacle detection across ~5–20 cm with clean logic-low output</td>
+              <td>Confirmed (<code>hrs02_ir_sensor_validation.jpg</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>HRS-05</strong></td>
+              <td>Low-side N-channel MOSFET solenoid driver (<code>PD7</code>) with flyback diode and zero MCU resets</td>
+              <td>Confirmed (<code>hrs05_solenoid_nmos.png</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>HRS-06</strong></td>
+              <td>Low-side N-channel MOSFET haptic driver (<code>PB0</code>) without <code>ADC0</code> sense noise</td>
+              <td>Confirmed (<code>hrs06_haptic_nmos.png</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Media Gallery -->
+  <section id="media" class="section">
+    <div class="container">
+      <h2>Hardware &amp; Validation Gallery</h2>
+      <p class="section-lead">Photos and demos already stored in your repository root.</p>
+
+      <div class="grid-3">
         <div class="media-card">
-          <!-- Replace src with your YouTube embed or local MP4 path -->
-          <div class="media-placeholder">
-            <span>Embed Sprint #2 Demo Video Here</span>
-            <code>&lt;iframe src="..."&gt;&lt;/iframe&gt;</code>
-          </div>
+          <a href="https://drive.google.com/file/d/1yt_2NsbTGwBhjdtWK83QAtMgFIEnfFBi/view?usp=sharing" target="_blank">
+            <img src="thumbnail.jpeg" alt="Pikachu Battlebot Final Demo Thumbnail" class="media-img" />
+          </a>
           <div class="media-caption">
-            <h3>Sprint #2: Proximity + 16 kHz Audio + LEDs</h3>
-            <p>Verified HC-SR04 distance triggering synchronized with 16 kHz PCM audio playback and cheek LED feedback.</p>
+            <h3>Final Demo Video</h3>
+            <p>Full walkthrough of Mode 1 reactions, Mode 2 IR navigation, Mode 3 Pi face tracking, and tail haptics.</p>
           </div>
         </div>
 
         <div class="media-card">
-          <!-- Replace with your final enclosure / hardware photo -->
-          <div class="media-placeholder">
-            <span>Add Final Enclosure / Wiring Photo</span>
-            <code>&lt;img src="assets/final-build.jpg" alt="Final Build"&gt;</code>
-          </div>
+          <a href="https://drive.google.com/file/d/1PFK_Izket4XTonP52TsjDaFVaDSA-NfF/view?usp=sharing" target="_blank">
+            <img src="video-thumbnail.jpeg" alt="Pikachu Battlebot Exterior Views" class="media-img" />
+          </a>
           <div class="media-caption">
-            <h3>Final Integration & 3D-Printed Enclosure</h3>
-            <p>Full assembly housing the ATmega328PB, PAM8302 audio stage, TB6612FNG motor driver, and N20 drivetrain.</p>
+            <h3>3D-Printed Enclosure</h3>
+            <p>AddLab 3D-printed shell and Tangen Hall finishing with eye/cheek LEDs, punch arm, IR sensors, and tail.</p>
+          </div>
+        </div>
+
+        <div class="media-card">
+          <img src="internal1.jpeg" alt="Internal Electronics and Wiring Harness" class="media-img" />
+          <div class="media-caption">
+            <h3>Internal Harness</h3>
+            <p>ATmega328PB Xplained Mini, Raspberry Pi 4 + OV5647, TB6612FNG, PAM8302, and isolated rails.</p>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Team & Footer -->
+  <!-- Footer -->
   <footer class="footer">
     <div class="container">
       <div class="footer-content">
         <div>
-          <strong>Team 03 — ESE 5190: Smart Devices</strong>
-          <p>Charu Shah • [Teammate Name(s)] • University of Pennsylvania</p>
+          <strong>Team 03 (Power Rangers) — UPenn ESE 5190</strong>
+          <p>Charu Shah • Prabhmeet Singh Chilana • Sujal Makwana</p>
         </div>
-        <a href="https://github.com/upenn-embedded/ese5190-finalproject-t03" target="_blank" class="btn-outline">View Source on GitHub</a>
+        <a href="https://github.com/upenn-embedded/ese5190-finalproject-t03" target="_blank" class="btn-outline">View Repository on GitHub</a>
       </div>
     </div>
   </footer>
