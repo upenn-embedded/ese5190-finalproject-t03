@@ -5,13 +5,12 @@
  * Modes (cycled via Push-Button on D12 or onboard SW0):
  *   - Mode 1 (Stationary Interactive):
  *       * Tail capacitive touch (A0) -> Vibration motor (D8)
- *       * Front IR (A1) -> Turns ON 2x LEDs (D6, D11), plays Pikachu audio (D1)
- *         FIRST, and then fires Solenoid punch (D7)
+ *       * Front IR (A2) -> Blinks 2x LEDs at 50% duty cycle for 5s (D6, D11),
+ *         plays Pikachu audio TWICE with a 1s gap (D1), then fires Solenoid punch (D7)
  *       * Raspberry Pi sleeps (camera OFF)
  *   - Mode 2 (2-Motor Roomba Obstacle Avoidance):
- *       * 4x IR sensors (Front=A1, Left=A2, Right=A3, Back=D0) drive TB6612FNG
- *       * Tail capacitive touch (A0) -> Vibration motor (D8)
- *       * Solenoid & Audio locked OFF; Raspberry Pi sleeps
+ *       * 4x IR sensors (Front=A2, Left=A3, Right=A1, Back=D0) drive TB6612FNG
+ *       * Touch, Vibration, Solenoid, LEDs & Audio all locked OFF; Raspberry Pi sleeps
  *   - Mode 3 (Raspberry Pi I2C Face Following ONLY):
  *       * ATmega wakes Raspberry Pi over I2C status byte (0x03) [and optional PE0 low]
  *       * Raspberry Pi streams [0x01, L_lo, L_hi, R_lo, R_hi] to I2C slave 0x12
@@ -34,9 +33,9 @@
  *   - D12 (PB4) + PB7   : Mode Toggle Push-Button (to GND; internal pull-up)
  *   - D13 (PB5 / LED0)  : Onboard Status LED
  *   - A0  (PC0 / ADC0)  : Capacitive Touch Tail Wire (CVD pre-charges internal PE2/ADC6)
- *   - A1  (PC1)         : Front IR Sensor OUT
- *   - A2  (PC2)         : Left IR Sensor OUT
- *   - A3  (PC3)         : Right IR Sensor OUT
+ *   - A1  (PC1)         : Right IR Sensor OUT
+ *   - A2  (PC2)         : Front IR Sensor OUT
+ *   - A3  (PC3)         : Left IR Sensor OUT
  *   - A4  (PC4 / SDA0)  : I2C SDA -> Raspberry Pi GPIO2 (Pin 3) [5V pull-up OFF!]
  *   - A5  (PC5 / SCL0)  : I2C SCL -> Raspberry Pi GPIO3 (Pin 5) [5V pull-up OFF!]
  *   - PE0 (optional)    : Open-drain active-LOW Mode 3 Wakeup pin (3.3V Pi safe)
@@ -79,9 +78,9 @@
 #define BIN2_PIN            PD5     // Arduino D5  (Right Motor Dir 2)
 
 // LM393 IR Sensor Digital OUT pins (Front/Left/Right on Port C, Back on Port D0)
-#define IR_FRONT_PIN        PC1     // Arduino A1
-#define IR_LEFT_PIN         PC2     // Arduino A2
-#define IR_RIGHT_PIN        PC3     // Arduino A3
+#define IR_FRONT_PIN        PC2     // Arduino A2 (Front IR)
+#define IR_LEFT_PIN         PC3     // Arduino A3 (Left IR)
+#define IR_RIGHT_PIN        PC1     // Arduino A1 (Right IR)
 #define IR_BACK_PIN         PD0     // Arduino D0  (Frees A4/PC4 for I2C SDA!)
 
 // Standard LM393 IR modules pull OUT LOW (0) when an obstacle is detected.
@@ -130,14 +129,16 @@
 // Capacitive touch sensitivity (ADC counts below baseline)
 #define TOUCH_THRESHOLD      15
 
-// Mode 1 Audio -> Solenoid sequence parameters
-#define AUDIO_PLAY_LOOPS     1      // Number of times to play "Pika" before punching
-#define AUDIO_PAUSE_MS       200
-#define SILENCE_SAMPLES      ((PIKACHU_HAPPY_SAMPLE_RATE / 1000) * AUDIO_PAUSE_MS)
+// Mode 1 Audio (2x with 1s gap) + 5s 50% Duty LED Blink + Solenoid parameters
+#define AUDIO_END_PAD_MS     10UL   // Short tail padding at end of single PCM clip
+#define SILENCE_SAMPLES      ((uint16_t)((PIKACHU_HAPPY_SAMPLE_RATE / 1000UL) * AUDIO_END_PAD_MS))
+#define AUDIO_GAP_MS         1000UL // 1-second gap between the 2 Pikachu sounds
 
-#define SOLENOID_PULSE_MS    100    // Crisp punch duration right after audio finishes (ms)
-#define SOLENOID_COOLDOWN_MS 1000   // Minimum rest time after punch (ms)
-#define LED_HOLD_MS          300
+#define LED_BLINK_TOTAL_MS   5000UL // Blink LEDs for 5 seconds total in Mode 1
+#define LED_BLINK_HALF_MS    250UL  // 250 ms ON / 250 ms OFF = 50% duty cycle (2 Hz)
+
+#define SOLENOID_PULSE_MS    100UL  // Crisp punch duration right after 2nd sound (ms)
+#define SOLENOID_COOLDOWN_MS 1000UL // Minimum rest time after punch (ms)
 
 // Mode 2 Roomba Obstacle Avoidance timings (ms)
 #define BRAKE_PAUSE_MS       80
@@ -159,7 +160,9 @@ typedef enum {
 
 typedef enum {
     M1_IDLE = 0,
-    M1_PLAYING_AUDIO,
+    M1_PLAY_AUDIO_1,
+    M1_AUDIO_GAP,
+    M1_PLAY_AUDIO_2,
     M1_PUNCHING,
     M1_COOLDOWN
 } mode1_state_t;
@@ -623,7 +626,8 @@ int main(void) {
     // Mode 1 state variables
     mode1_state_t m1_state = M1_IDLE;
     uint32_t m1_timer_ms = 0;
-    uint32_t led_off_deadline_ms = 0;
+    bool     led_blink_active = false;
+    uint32_t led_blink_start_ms = 0;
 
     // Mode 2 Roomba navigation state variables
     nav_state_t nav_state = NAV_STARTUP_WAIT;
@@ -659,6 +663,7 @@ int main(void) {
                 solenoid_set(false);
                 vibration_set(false);
                 leds_set(false);
+                led_blink_active = false;
                 m1_state = M1_IDLE;
 
                 if (mode == MODE_1_STATIONARY) {
@@ -693,14 +698,15 @@ int main(void) {
                     g_active_mode_byte = 0x01;      // Put RPi back to sleep!
                     rpi_wake_pin_set(false);
                     PORTB &= ~(1 << MODE_LED_PIN);  // LED0 OFF in Mode 1
+                    touch_baseline = read_touch_filtered(); // Fresh baseline for Mode 1
                 }
             }
         }
 
         /* -----------------------------------------------------------
-         * 2. Tail Capacitive Touch -> Vibration Motor (Mode 1 & Mode 2 ONLY)
+         * 2. Tail Capacitive Touch -> Vibration Motor (Mode 1 ONLY)
          * ----------------------------------------------------------- */
-        if (mode != MODE_3_FACE_FOLLOW) {
+        if (mode == MODE_1_STATIONARY) {
             if ((now - last_touch_ms) >= 10) {
                 last_touch_ms = now;
                 uint16_t current = read_touch_filtered();
@@ -709,18 +715,16 @@ int main(void) {
 
                 if (touched) {
                     vibration_set(true);
+                    PORTB |= (1 << MODE_LED_PIN);
                 } else {
                     vibration_set(false);
+                    PORTB &= ~(1 << MODE_LED_PIN);
                     if (m1_state != M1_PUNCHING && (now - last_drift_ms) >= 150) {
                         last_drift_ms = now;
                         if (current > touch_baseline) touch_baseline++;
                         else if (current < touch_baseline) touch_baseline--;
                     }
                 }
-
-                bool led0_on = (mode == MODE_2_AVOIDANCE) ? !touched : touched;
-                if (led0_on) PORTB |=  (1 << MODE_LED_PIN);
-                else         PORTB &= ~(1 << MODE_LED_PIN);
             }
         }
 
@@ -728,53 +732,63 @@ int main(void) {
          * 3. Active Mode Execution
          * ----------------------------------------------------------- */
         if (mode == MODE_1_STATIONARY) {
-            /* ======== MODE 1: STATIONARY (AUDIO FIRST -> THEN PUNCH) ======== */
+            /* == MODE 1: 5s 50% LED BLINK + 2x AUDIO (1s GAP) -> SOLENOID PUNCH == */
             motors_coast_stop();
 
             bool front_near = ir_front_detected();
-            if (front_near) {
-                leds_set(true);
-                led_off_deadline_ms = now + LED_HOLD_MS;
-            }
 
             switch (m1_state) {
                 case M1_IDLE:
                     solenoid_set(false);
                     if (front_near) {
-                        leds_set(true);
-                        audio_start(AUDIO_PLAY_LOOPS);
-                        m1_state = M1_PLAYING_AUDIO;
-                    } else if ((int32_t)(now - led_off_deadline_ms) >= 0) {
-                        leds_set(false);
+                        // Start 5-second 50% duty-cycle LED blink + 1st Pikachu sound
+                        led_blink_active   = true;
+                        led_blink_start_ms = now;
+                        audio_start(1);
+                        m1_state = M1_PLAY_AUDIO_1;
                     }
                     break;
 
-                case M1_PLAYING_AUDIO:
-                    leds_set(true);
+                case M1_PLAY_AUDIO_1:
                     solenoid_set(false);
                     if (!g_audio_playing) {
+                        // 1st sound finished -> start 1-second silence gap
+                        m1_timer_ms = now;
+                        m1_state    = M1_AUDIO_GAP;
+                    }
+                    break;
+
+                case M1_AUDIO_GAP:
+                    solenoid_set(false);
+                    if ((now - m1_timer_ms) >= AUDIO_GAP_MS) {
+                        // 1-second gap elapsed -> play 2nd Pikachu sound
+                        audio_start(1);
+                        m1_state = M1_PLAY_AUDIO_2;
+                    }
+                    break;
+
+                case M1_PLAY_AUDIO_2:
+                    solenoid_set(false);
+                    if (!g_audio_playing) {
+                        // 2nd sound finished -> fire solenoid punch!
                         solenoid_set(true);
                         m1_timer_ms = now;
-                        m1_state = M1_PUNCHING;
+                        m1_state    = M1_PUNCHING;
                     }
                     break;
 
                 case M1_PUNCHING:
-                    leds_set(true);
                     if ((now - m1_timer_ms) >= SOLENOID_PULSE_MS) {
                         solenoid_set(false);
-                        led_off_deadline_ms = now + LED_HOLD_MS;
                         m1_timer_ms = now;
-                        m1_state = M1_COOLDOWN;
+                        m1_state    = M1_COOLDOWN;
                     }
                     break;
 
                 case M1_COOLDOWN:
                     solenoid_set(false);
-                    if (!front_near && (int32_t)(now - led_off_deadline_ms) >= 0) {
-                        leds_set(false);
-                    }
-                    if ((now - m1_timer_ms) >= SOLENOID_COOLDOWN_MS) {
+                    // Wait until full 5s LED blink AND post-punch cooldown both finish
+                    if (!led_blink_active && (now - m1_timer_ms) >= SOLENOID_COOLDOWN_MS) {
                         m1_state = M1_IDLE;
                     }
                     break;
@@ -782,13 +796,29 @@ int main(void) {
                 default:
                     audio_stop();
                     solenoid_set(false);
+                    led_blink_active = false;
                     m1_state = M1_IDLE;
                     break;
+            }
+
+            // Non-blocking 50% duty-cycle LED blinker (250 ms ON / 250 ms OFF for 5.0 s)
+            if (led_blink_active) {
+                uint32_t elapsed_blink = now - led_blink_start_ms;
+                if (elapsed_blink < LED_BLINK_TOTAL_MS) {
+                    bool blink_on = ((elapsed_blink / LED_BLINK_HALF_MS) & 1UL) == 0;
+                    leds_set(blink_on);
+                } else {
+                    led_blink_active = false;
+                    leds_set(false);
+                }
+            } else {
+                leds_set(false);
             }
 
         } else if (mode == MODE_2_AVOIDANCE) {
             /* ================= MODE 2: 2-MOTOR ROOMBA AVOIDANCE ================= */
             solenoid_set(false);
+            vibration_set(false);
             leds_set(false);
 
             bool front_hit = ir_front_detected();

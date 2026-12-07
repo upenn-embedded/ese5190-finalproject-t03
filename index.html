@@ -63,7 +63,7 @@
 
         <div class="card">
           <div class="card-tag">Key Demonstrated Functionality</div>
-          <h3>Multi-Modal Operation</h3>
+          <h3>Modes of Operation</h3>
           <p>
             <strong>Mode 1:</strong> Proximity-triggered 16 kHz PCM audio, LED blinking, sequenced 100 ms solenoid punch, and CVD tail touch haptics.<br /><br />
             <strong>Mode 2:</strong> Autonomous 4-sensor IR navigation with soft-start PWM and active motor braking.<br /><br />
@@ -79,7 +79,7 @@
     <div class="container">
       <h2>2. Exterior &amp; Interior Hardware</h2>
       <p class="section-lead">
-        Custom 3D-printed Pikachu enclosure fabricated at UPenn's RPL/AddLab and finished at Tangen Hall, paired with internal power regulation, vision hardware, and actuator driver boards. Click any photo to view full size.
+        Custom 3D-printed Pikachu enclosure fabricated at UPenn's AddLab and finished at Tangen Hall, paired with internal power regulation, vision hardware, and actuator driver boards. Click any photo to view full size.
       </p>
 
       <div class="grid-2">
@@ -89,7 +89,7 @@
           </a>
           <div class="media-caption">
             <h3>Exterior Views (Front, Side, and Rear)</h3>
-            <p>Illuminated eye and cheek LEDs, front-mounted hinged punch arm, 4 directional IR sensors, and capacitive tail touch wire.</p>
+            <p>Illuminated eye and cheek LEDs, front-mounted solenoid punch arm, 4 directional IR sensors, and capacitive tail touch wire.</p>
           </div>
         </div>
 
@@ -98,8 +98,8 @@
             <img src="internal1.jpeg" alt="Buck Converter and Bulk Capacitor on Perfboard" class="media-img" />
           </a>
           <div class="media-caption">
-            <h3>Step-Down Buck Converter &amp; Bulk Capacitor</h3>
-            <p>Red DC-DC buck converter (<code>470</code> inductor, heatsink, and trim pot) mounted on a <code>07CM*09CM</code> perfboard with an electrolytic input capacitor and orange/white output wires.</p>
+            <h3>Step-Up Boost Converter &amp; Bulk Capacitor</h3>
+            <p>Red DC-DC boost converter 5 -> 12V (<code>470</code> inductor, heatsink, and trim pot) mounted on a <code>07CM*09CM</code> perfboard with an electrolytic input capacitor and diode to stop PD feedback loop to enable high instantaneous current (3 Amps peak) and orange/white output wires.</p>
           </div>
         </div>
 
@@ -118,8 +118,8 @@
             <img src="internal3.jpeg" alt="Motor Driver and MOSFET Actuator Stage on Perfboard" class="media-img" />
           </a>
           <div class="media-caption">
-            <h3>Motor Driver &amp; MOSFET Actuator Stage</h3>
-            <p><code>07CM*09CM</code> perfboard carrying the motor driver module (<code>PWMA</code>, <code>AIN1</code>, <code>AIN2</code>, <code>STBY</code>, <code>Vmotor</code>), a large bulk electrolytic capacitor, and two MOSFETs with resistors and flyback diodes.</p>
+            <h3>Motor Driver &amp; MOSFET Switching Stage</h3>
+            <p><code>07CM*09CM</code> perfboard carrying the motor driver module (<code>PWMA</code>, <code>AIN1</code>, <code>AIN2</code>, <code>STBY</code>, <code>Vmotor</code>), a large bulk electrolytic capacitor used to provide high inrush current to solenoid, and two MOSFETs with pull-down resistors and flyback diodes.</p>
           </div>
         </div>
       </div>
