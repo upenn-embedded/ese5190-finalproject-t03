@@ -321,28 +321,66 @@ For the MVP demonstration, we are showcasing the physical 3D-printed Pikachu she
 ## Final Report
 
 ### 1. Video
-[![Watch the demo](docs/video-thumbnail.png)](https://www.youtube.com/watch?v=YOUR_VIDEO_ID)
-You can also view it in the repository titled Final Demo Video
+[![Watch the demo](video-thumbnail.jpeg)]([https://drive.google.com/file/d/1GSYX_zMewyu7AjSJfwokMQIGAtAfDLzy/view?usp=sharing])
+
+You can also view the demonstration video directly in the repository titled `Final-Demo-Video` (showcasing Mode 1 stationary audio/LED/solenoid reactions, Mode 2 autonomous 4-sensor IR obstacle avoidance, Mode 3 Raspberry Pi OpenCV face tracking over I2C, and capacitive tail touch haptics).
 
 ### 2. Images
+
+* **Exterior Views (Front, Side, and Rear):**
+  ![Pikachu Exterior Front](docs/exterior_front.jpg)
+  ![Pikachu Exterior Side](docs/exterior_side.jpg)
+  *Custom 3D-printed Pikachu enclosure fabricated at UPenn's RPL/AddLab, featuring illuminated eye and cheek LEDs, front-mounted hinged punch arm, 4 directional IR sensors, and capacitive tail touch wire.*
+
+* **Interior Electronics & Wiring Harness:**
+  ![Pikachu Interior Electronics](docs/interior_electronics.jpg)
+  *Internal hardware layout showing the ATmega328PB Xplained Mini (16 MHz), Raspberry Pi 4 + OV5647 camera module, TB6612FNG dual H-bridge motor driver, PAM8302 Class-D audio amplifier with RC low-pass filter, low-side MOSFET drivers with flyback diodes for the solenoid and coin vibration motor, and isolated power rails.*
 
 ### 3. Results
 
 #### 3.1 Software Requirements Specification (SRS) Results
 
-| ID     | Description                                                                                               | Validation Outcome                                                                          |
-| ------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| SRS-01 | The IMU 3-axis acceleration will be measured with 16-bit depth every 100 milliseconds +/-10 milliseconds. | Confirmed, logged output from the MCU is saved to "validation" folder in GitHub repository. |
+**Overall SRS Performance Commentary:**
+Our unified bare-metal `ATmega328PB` firmware (`pikachu_main.c`, running at `16 MHz`) and Raspberry Pi 4 vision daemon (`face_follow_i2c.py`) satisfied our real-time motor control, audio synthesis, capacitive touch sensing, and inter-processor communication requirements. Where we adapted from our initial proposal, each change improved deterministic timing and simplified hardware integration:
+1. **Directional IR & CVD Touch Integration (`SRS-01`, `SRS-03`):** Instead of interrupt-driven analog Sharp IR scanning, we polled 4 fast digital LM393 IR sensors (`PC1–PC3`, `PD0`) in our non-blocking main loop alongside a `10 ms` bare-metal Capacitive Voltage Divider (CVD) ADC routine (`PC0`/`ADC0` with internal `PE2`/`ADC6` reference pre-charge).
+2. **Direct `PROGMEM`-to-PWM Audio (`SRS-05`):** Instead of streaming audio over I2C to an external MCP4725 DAC, we streamed 14,400 samples of 8-bit unsigned PCM audio (`pikahappy.h`) directly from Flash (`PROGMEM`) via a `16,000 Hz` `Timer3` CTC interrupt into `Timer4` 8-bit Fast PWM (`OC4A` / `PD1`), keeping the I2C bus dedicated to vision packets.
+3. **Consolidated I2C Vision Protocol (`SRS-06`):** Instead of 8-byte ASCII UART telemetry frames, we implemented a 5-byte binary I2C Slave protocol (`0x12`, `[0x01, L_lo, L_hi, R_lo, R_hi]` at `25 Hz`) with soft-start PWM slewing and a `300 ms` safety watchdog.
+
+| ID | Description | Validation Outcome |
+| :--- | :--- | :--- |
+| **SRS-03** | **Capacitive Tail Touch CVD & Haptic Trigger:** Every `10 ms`, the MCU shall execute a Capacitive Voltage Divider (CVD) ADC sequence on `PC0` (`ADC0`) and drive the haptic motor gate (`PB0`) high when filtered counts drop more than `TOUCH_THRESHOLD` (`15` counts) below baseline. | **Confirmed.** Oscilloscope capture of `PC0` (`validation/srs03_capacitive_touch_cvd.mp4`) confirms periodic `10 ms` CVD charge-transfer bursts and a clear voltage drop on the sense capacitor when the tail wire is touched, immediately actuating the haptic vibration motor (`PB0`) without false triggers. |
+| **SRS-04** | **PWM Motor Speed & Avoidance Control:** The MCU shall generate independent hardware PWM signals on `Timer1` (`OC1A` / `PB1` and `OC1B` / `PB2`) to control `TB6612FNG` motor speeds during Mode 2 obstacle avoidance and Mode 3 face following. | **Confirmed.** Oscilloscope capture of the `TB6612FNG` PWM control line (`validation/srs04_pwm_motor_control.mp4`, `100 µs/div`) confirms a clean `~7.8 kHz` (`16 MHz / 8 / 256`) square-wave PWM signal with variable duty cycle (`DRIVE_SPEED = 110`, `BACKUP_SPEED = 100`, `TURN_SPEED = 110`). |
+| **SRS-05** | **16 kHz Bare-Metal PCM Audio Synthesis:** The MCU shall stream 8-bit unsigned PCM audio (`pikahappy.h`) from `PROGMEM` via a `16,000 Hz` `Timer3` CTC ISR into `Timer4` 8-bit Fast PWM (`OC4A` / `PD1`), returning to `0x80` mid-rail silence when idle. | **Confirmed.** Oscilloscope capture of `PD1` (`validation/srs05_pikachu_voice_pwm.mp4`, `10 µs/div`) confirms a `62.5 kHz` (`16 µs` period) PWM carrier whose duty cycle modulates at `16 kHz` during *"Pika"* playback and settles cleanly to a `50%` (`0x80`) mid-rail duty cycle when idle. |
 
 #### 3.2 Hardware Requirements Specification (HRS) Results
 
-| ID     | Description                                                                                                                        | Validation Outcome                                                                                                      |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| HRS-01 | A distance sensor shall be used for obstacle detection. The sensor shall detect obstacles at a maximum distance of at least 10 cm. | Confirmed, sensed obstacles up to 15cm. Video in "validation" folder, shows tape measure and logged output to terminal. |
-|        |                                                                                                                                    |                                                                                                                         |
+**Overall HRS Performance Commentary:**
+Our hardware design successfully isolated high-current inductive actuators (two N20 DC gear motors, a `5V` push-pull solenoid, and a coin vibration motor) from the `5V` ATmega328PB logic rail and `3.3V` peripherals. Using low-side N-channel MOSFET switches (`220 Ω` series gate resistors, `10 kΩ` pull-downs, and flyback diodes) and keeping internal `5V` pull-ups disabled on `PC4`/`PC5` prevented both MCU brownout resets and `3.3V` Raspberry Pi I2C bus damage.
+
+| ID | Description | Validation Outcome |
+| :--- | :--- | :--- |
+| **HRS-02** | **IR Obstacle Detection Range:** The directional LM393 IR sensor modules shall reliably detect physical obstacles within `5–20 cm` and output a clean logic-low transition (`< 0.8V`) for MCU polling. *(Adapted from Sharp analog IR range specification.)* | **Confirmed.** Bench testing with a tape measure and oscilloscope (`validation/hrs02_ir_sensor_validation.jpg`, `5.00 V/div`) verified that placing an obstacle at `~2 in` (`5 cm`) transitions the LM393 output cleanly from `~5.0V` (clear) to `~0V` (detected), reliably triggering Mode 1 reactions and Mode 2 avoidance turns. |
+| **HRS-05** | **Solenoid Low-Side MOSFET Driver:** The N-channel MOSFET switching circuit (`PD7` gate with `220 Ω` gate resistor, `10 kΩ` pull-down, and flyback diode) shall safely switch the `5V` push-pull solenoid (`100 ms` pulse) without inductive voltage damage or MCU resets. | **Confirmed.** Oscilloscope capture of the solenoid MOSFET switching node (`validation/hrs05_solenoid_nmos.png`, `2.00 V/div`, `100 ns/div`) verified clean turn-on/turn-off switching (`ΔY = -4.61 V`) with inductive flyback clamped safely by the parallel diode and zero MCU brownouts. |
+| **HRS-06** | **Haptic Vibration Motor MOSFET Driver:** The low-side N-channel MOSFET circuit (`PB0` gate) shall cleanly actuate the coin vibration motor upon tail touch events without introducing supply noise onto the `ADC0` capacitive sense line. | **Confirmed.** Oscilloscope capture of the haptic MOSFET driver (`validation/hrs06_haptic_nmos.png`, `1.28 V/div`, `100 ns/div`) confirmed clean switching (`ΔY = -4.61 V`) and reliable tactile vibration feedback during Mode 1 and Mode 2 tail touches. |
 
 ### 4. Conclusion
 
+Building the **Pikachu Battlebot** demonstrated how embedded engineering shifts when moving from isolated bench modules to a fully integrated, multi-actuator system. Early in development, testing individual peripherals—such as capacitive touch sensing, proximity detection, and `16 kHz` PWM audio—was straightforward. The core challenge emerged during system integration, where hardware timers, pin assignments, inductive power spikes, and mixed `5V`/`3.3V` logic levels had to coexist reliably inside a compact 3D-printed chassis.
+
+Several design decisions worked especially well. Implementing a bare-metal **Capacitive Voltage Divider (CVD)** on `ADC0` with internal `PE2` (`ADC6`) pre-charging eliminated an external touch IC while keeping `PC4`/`PC5` completely safe for `3.3V` Raspberry Pi I2C communication. Likewise, structuring `pikachu_main.c` around non-blocking `1 ms` state machines—complete with `80 ms` active motor short-braking, soft-start PWM slewing, and a `300 ms` I2C watchdog—prevented current shoot-through and runaway motor behavior. We are most proud of uniting three distinct operating modes (interactive audio/LED/solenoid reactions, 4-sensor autonomous IR room navigation, and offloaded OpenCV face following) into a single cohesive robot controlled by one debounced mode switch.
+
+We encountered several unanticipated obstacles that required engineering pivots:
+* **Pin & Timer Contention:** Merging our early prototype modules created pin collisions on `PC0`, `PD3`, `PD4`, and `PD5`, as well as a voltage conflict between CVD pre-charging on `PC5` and `3.3V` Pi `SCL`. Remapping the back IR sensor to `PD0`, moving audio PWM to `Timer4` (`OC4A` / `PD1`), and moving CVD reference charging to `PE2` resolved all conflicts cleanly.
+* **Component & Protocol Pivots:** Delivery delays on analog Sharp IR sensors led us to prototype with an `HC-SR04` ultrasonic sensor before standardizing on 4 digital LM393 IR sensors for fast multi-directional obstacle detection. We also consolidated Raspberry Pi communication onto I2C (`0x12`), enabling the Pi daemon (`face_follow_i2c.py`) to poll the ATmega's active mode byte and keep the camera in low-power sleep (`~0%` CPU) until Mode 3 is selected.
+* **Inductive Load Sequencing:** To prevent high-current solenoid pulses from browning out the `5V` rail while audio played, we sequenced Mode 1 so the `100 ms` punch fires immediately *after* the PCM audio clip finishes.
+
+If we were to build a second revision, we would design a custom 2-layer PCB with dedicated star-ground planes and keyed JST connectors to replace jumper-wire harnesses, freeing up internal volume and improving mechanical serviceability. Next steps for the project include re-integrating the ESP32 Feather wireless bridge for smartphone remote control and upgrading the Raspberry Pi vision pipeline from Haar cascades to a quantized neural network (such as MobileNet-SSD) for robust multi-angle person tracking.
 
 ## References
 
+1. Microchip Technology Inc., *ATmega328PB Automotive / Industrial 8-bit AVR Microcontroller Datasheet* (TWI0, Timer/Counter0–4, ADC, and CLKPR register specifications).
+2. Microchip Technology Inc., *Application Note AN1298: Capacitive Touch Using Only an ADC ("CVD")*.
+3. Toshiba Electronic Devices & Storage Corporation, *TB6612FNG Dual DC Motor Driver IC Datasheet*.
+4. Diodes Incorporated, *PAM8302A 2.5W Filterless Class-D Mono Audio Amplifier Datasheet*.
+5. OpenCV Team, *Cascade Classifier (`haarcascade_frontalface_default.xml`) & Picamera2 Documentation*, Raspberry Pi Ltd.
+6. University of Pennsylvania ESE 5190 Teaching Team, *ESE 5190 Smart Devices Final Project Manual (Fall 2026)* and *Bare-Metal AVR Resources Repository* (`https://github.com/upenn-embedded/bare-metal-resources`)[cite: 2, 6, 26, 27, 30, 31, 32, 33, 34, 35, 36].
