@@ -366,7 +366,10 @@ Our hardware design successfully isolated high-current inductive actuators (two 
 | **HRS-02** | **IR Obstacle Detection Range:** The directional LM393 IR sensor modules shall reliably detect physical obstacles within `5–20 cm` and output a clean logic-low transition (`< 0.8V`) for MCU polling. *(Adapted from Sharp analog IR range specification.)* | **Confirmed.** Bench testing with a tape measure and oscilloscope (`validation/hrs02_ir_sensor_validation.jpg`, `5.00 V/div`) verified that placing an obstacle at `~2 in` (`5 cm`) transitions the LM393 output cleanly from `~5.0V` (clear) to `~0V` (detected), reliably triggering Mode 1 reactions and Mode 2 avoidance turns. |
 | **HRS-05** | **Solenoid Low-Side MOSFET Driver:** The N-channel MOSFET switching circuit (`PD7` gate with `220 Ω` gate resistor, `10 kΩ` pull-down, and flyback diode) shall safely switch the `5V` push-pull solenoid (`100 ms` pulse) without inductive voltage damage or MCU resets. | **Confirmed.** Oscilloscope capture of the solenoid MOSFET switching node (`validation/hrs05_solenoid_nmos.png`, `2.00 V/div`, `100 ns/div`) verified clean turn-on/turn-off switching (`ΔY = -4.61 V`) with inductive flyback clamped safely by the parallel diode and zero MCU brownouts. |
 | **HRS-06** | **Haptic Vibration Motor MOSFET Driver:** The low-side N-channel MOSFET circuit (`PB0` gate) shall cleanly actuate the coin vibration motor upon tail touch events without introducing supply noise onto the `ADC0` capacitive sense line. | **Confirmed.** Oscilloscope capture of the haptic MOSFET driver (`validation/hrs06_haptic_nmos.png`, `1.28 V/div`, `100 ns/div`) confirmed clean switching (`ΔY = -4.61 V`) and reliable tactile vibration feedback during Mode 1 and Mode 2 tail touches. |
-
+ ![HRS-02](ir1.jpeg)
+ ![HRS-02](ir2.jpeg)
+ ![HRS-02](ir3.jpeg)
+ ![HRS-02](ir4.jpeg)
  ![HRS-05](5.jpeg)
  ![HRS-06](6.jpeg)
 
