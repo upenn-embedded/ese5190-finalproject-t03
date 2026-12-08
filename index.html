@@ -89,7 +89,7 @@
           </a>
           <div class="media-caption">
             <h3>Exterior Views (Front, Side, and Rear)</h3>
-            <p>Illuminated eye and cheek LEDs, front-mounted solenoid punch arm, 4 directional IR sensors, and capacitive tail touch wire.</p>
+            <p>Illuminated cheek LEDs, front-mounted solenoid punch arm, 4 directional IR sensors, and capacitive tail touch wire.</p>
           </div>
         </div>
 
@@ -173,8 +173,8 @@
     <div class="container">
       <h2>4. Hardware Requirements Specification (HRS) Validation</h2>
       <p class="section-lead">
-        High-current inductive actuators (two N20 gear motors, 5V push-pull solenoid, and coin vibration motor) were isolated from the 5V MCU rail and 3.3V Pi I2C bus
-        using two set of power banks (1-for 12v supply and 2-for Rpi and Atmega). N-channel MOSFETs (220 Ω gate resistors, 10 kΩ pull-downs, flyback diodes) were used to drive solenoid and vibration motor.<code>PC4</code>/<code>PC5</code>. Click any capture to view full size.
+        High-current inductive actuators (two N20 gear motors, 12V push-pull solenoid, and coin vibration motor) were isolated from the 5V MCU rail and 3.3V Pi I2C bus (<code>PC4</code>/<code>PC5</code>)
+        using two separate power banks (one for the 12V boost rail and one for the Raspberry Pi and ATmega328PB). N-channel MOSFETs (220 Ω gate resistors, 10 kΩ pull-downs, and flyback diodes) drive the solenoid and vibration motor. Click any image capture to view full size or play the oscilloscope videos below.
       </p>
 
       <div class="table-wrapper">
@@ -190,17 +190,32 @@
             <tr>
               <td><strong>HRS-02</strong></td>
               <td>Directional LM393 IR sensors detect obstacles across ~5 cm with a clean logic-low output (&lt; 0.8 V).</td>
-              <td><strong>Confirmed.</strong> Tape-measure and oscilloscope testing (<code>validation/hrs02_ir_sensor_validation.jpg</code>, <code>5.00 V/div</code>) confirmed transition from <code>~5.0 V</code> to <code>~0 V</code> at <code>~2 in</code> (<code>5 cm</code>).</td>
+              <td><strong>Confirmed.</strong> Tape-measure and oscilloscope testing (<code>ir1.jpeg</code>–<code>ir4.jpeg</code>, <code>5.00 V/div</code>) confirmed clean open-collector transition from <code>~5.0 V</code> (clear) to <code>~0 V</code> (obstacle) at <code>~2 in</code> (<code>5 cm</code>).</td>
+            </tr>
+            <tr>
+              <td><strong>HRS-03</strong></td>
+              <td>Low-side N-channel MOSFET driver (<code>PD7</code> gate) switches the 12V push-pull solenoid (100 ms pulse) safely with bulk capacitor support, flyback clamping, and zero MCU resets.</td>
+              <td><strong>Confirmed.</strong> Oscilloscope capture (<code>5.jpeg</code>, <code>2.00 V/div</code>, <code>100 ns/div</code>) shows clean MOSFET switching (<code>ΔY = -4.61 V</code>) when the front IR sensor triggers, with flyback diode protection and no brownouts.</td>
+            </tr>
+            <tr>
+              <td><strong>HRS-04</strong></td>
+              <td>Low-side N-channel MOSFET haptic driver (<code>PB0</code> gate) actuates the coin vibration motor cleanly upon tail touch without corrupting <code>ADC0</code>.</td>
+              <td><strong>Confirmed.</strong> Oscilloscope capture (<code>6.jpeg</code>, <code>1.28 V/div</code>, <code>100 ns/div</code>) confirms clean gate/drain switching (<code>ΔY = -4.61 V</code>) and reliable tail touch haptic feedback.</td>
             </tr>
             <tr>
               <td><strong>HRS-05</strong></td>
-              <td>Low-side N-channel MOSFET driver (<code>PD7</code> gate) switches the 12V push-pull solenoid (100 ms pulse) safely with flyback clamping and zero MCU resets.</td>
-              <td><strong>Confirmed.</strong> Oscilloscope capture (<code>validation/hrs05_solenoid_nmos.png</code>, <code>2.00 V/div</code>, <code>100 ns/div</code>) shows clean switching (<code>ΔY = -4.61 V</code>) with flyback diode protection and no brownouts.</td>
+              <td>Bare-wire capacitive tail touch input on <code>PC0</code> (<code>A0</code>) produces a measurable voltage drop when touched via CVD charge sharing.</td>
+              <td><strong>Confirmed.</strong> Oscilloscope video capture (<code>capacitive_touch.mp4</code>) shows the periodic charged V<sub>pp</sub> waveform dropping sharply upon finger contact on <code>A0</code> as external capacitance discharges the sense node.</td>
             </tr>
             <tr>
               <td><strong>HRS-06</strong></td>
-              <td>Low-side N-channel MOSFET haptic driver (<code>PB0</code> gate) actuates the coin vibration motor without adding noise onto <code>ADC0</code>.</td>
-              <td><strong>Confirmed.</strong> Oscilloscope capture (<code>validation/hrs06_haptic_nmos.png</code>, <code>1.28 V/div</code>, <code>100 ns/div</code>) confirms clean switching (<code>ΔY = -4.61 V</code>) and reliable tail touch feedback.</td>
+              <td><code>TB6612FNG</code> motor driver inputs (<code>PWMA</code>/<code>PB1</code> and <code>PWMB</code>/<code>PB2</code>) receive clean <code>~7.8 kHz</code> hardware PWM that responds dynamically to IR obstacle triggers.</td>
+              <td><strong>Confirmed.</strong> Oscilloscope video capture (<code>pwm_motor_control.mp4</code>) verifies continuous <code>Timer1</code> PWM generation modulating/blinking cleanly as each directional IR sensor is triggered in Mode 2.</td>
+            </tr>
+            <tr>
+              <td><strong>HRS-07</strong></td>
+              <td><code>Timer4</code> audio output (<code>PD1</code> / <code>OC4A</code>) generates a <code>62.5 kHz</code> PCM-modulated PWM waveform conditioned for the <code>PAM8302</code> Class-D amplifier.</td>
+              <td><strong>Confirmed.</strong> Oscilloscope video capture (<code>pikachu_voice_validation.mp4</code>) confirms real-time 8-bit PCM duty-cycle modulation driving the <code>PAM8302</code> audio stage during trigger events.</td>
             </tr>
           </tbody>
         </table>
