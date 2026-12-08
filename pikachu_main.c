@@ -1,22 +1,4 @@
 /*
- * pikachu_main.c
- * Unified 3-Mode Bare-Metal AVR C Firmware for ATmega328PB Xplained Mini (16 MHz)
- *
- * Modes (cycled via Push-Button on D12 or onboard SW0):
- *   - Mode 1 (Stationary Interactive):
- *       * Tail capacitive touch (A0) -> Vibration motor (D8)
- *       * Front IR (A2) -> Blinks 2x LEDs at 50% duty cycle for 5s (D6, D11),
- *         plays Pikachu audio TWICE with a 1s gap (D1), then fires Solenoid punch (D7)
- *       * Raspberry Pi sleeps (camera OFF)
- *   - Mode 2 (2-Motor Roomba Obstacle Avoidance):
- *       * 4x IR sensors (Front=A2, Left=A3, Right=A1, Back=D0) drive TB6612FNG
- *       * Touch, Vibration, Solenoid, LEDs & Audio all locked OFF; Raspberry Pi sleeps
- *   - Mode 3 (Raspberry Pi I2C Face Following ONLY):
- *       * ATmega wakes Raspberry Pi over I2C status byte (0x03) [and optional PE0 low]
- *       * Raspberry Pi streams [0x01, L_lo, L_hi, R_lo, R_hi] to I2C slave 0x12
- *       * Soft-start motor ramping + 300 ms I2C watchdog safety stop
- *       * Nothing else operates (Touch, Vibration, Solenoid, Audio, LEDs, IRs all OFF)
- *
  * Complete Pinout (ATmega328PB Xplained Mini):
  *   - D0  (PD0)         : Back IR Sensor OUT (moved from A4 to free I2C SDA!)
  *   - D1  (PD1 / OC4A)  : PAM8302 Audio PWM Out (via RC filter to A+; A- to GND)
@@ -51,7 +33,6 @@
 #include <stdbool.h>
 #include "pikahappy.h"
 
-/* Compatibility macros across XC8 / avr-libc TWI0 naming */
 #ifndef TWCR0
 #define TWCR0 TWCR
 #define TWSR0 TWSR

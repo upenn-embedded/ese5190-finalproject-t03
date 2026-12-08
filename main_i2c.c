@@ -20,8 +20,6 @@
  *   - Safety: motors stop if no packet arrives within TIMEOUT_MS.
  *   - Debug text over USART0 (USB virtual COM port, TX only).
  *   - Onboard LED (PB5) toggles on every valid packet.
- *
- * Clock: 16 MHz (Xplained Mini default).
  */
 
 #define F_CPU 16000000UL
@@ -53,7 +51,7 @@
 #define UBRR_DBG     ((uint16_t)(F_CPU / (8UL * DBG_BAUD) - 1))   /* U2X mode */
 
 #define TIMEOUT_MS   300UL
-#define PRINT_EVERY  10      /* print every Nth valid packet */
+#define PRINT_EVERY  10  
 
 /* Soft start / current limiting */
 #define PWM_LIMIT        200   /* max duty 0..255 (lower = less current) */
