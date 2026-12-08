@@ -32,6 +32,40 @@ The Pikachu Battlebot is an interactive, multi-mode autonomous bot. Powered by a
 ## 3. System Block Diagram & Power Architecture
 <img width="1242" height="1122" alt="block" src="block.jpeg" />
 
+
+The robot cycles through three distinct operating modes via a debounced push-button (`PB4` / `D12` or onboard `SW0` / `PB7`):
+
+| Mode | Name | Status Byte (`0x12`) | Active Subsystems | Inactive Subsystems |
+| :--- | :--- | :---: | :--- | :--- |
+| **Mode 1** | **Stationary Interactive** *(Startup Default)* | `0x01` | • Front IR proximity trigger (`PC2`)<br>• $2\times$ 16 kHz Pikachu PCM audio (`PD1`) w/ $1\text{ s}$ gap<br>• $2\text{ Hz}$ (50% duty) cheek/eye LED blink for $5\text{ s}$ (`PD6`, `PB3`)<br>• $100\text{ ms}$ punch solenoid pulse (`PD7`) after 2nd sound<br>• Capacitive tail touch (`PC0`) $\rightarrow$ Vibration motor (`PB0`) | • Drive motors stopped<br>• Raspberry Pi sleeps (camera OFF, ~0% CPU) |
+| **Mode 2** | **Obstacle Avoidance** | `0x02` | • 4x digital LM393 IR sensors (`PC1`–`PC3`, `PD0`)<br>• TB6612FNG dual DC motor PWM (`PB1`, `PB2`)<br>• Short-braking, reverse-on-clear-back, $90^\circ$/$180^\circ$ differential pivots | • Audio, Cheek LEDs, Capacitive Touch, Vibration Motor, Solenoid<br>• Raspberry Pi sleeps (camera OFF) |
+| **Mode 3** | **Raspberry Pi I2C Face Following** | `0x03` | • Wakes Raspberry Pi (`0x03` I2C status + optional open-drain `PE0`)<br>• Pi streams 5-byte motor packets at $25\text{ Hz}$ over I2C (`0x12`)<br>• Soft-start slew ramping ($+3$/$-12$ PWM per $10\text{ ms}$, max $\pm 150$)<br>• $300\text{ ms}$ hardware safety watchdog stop | • Audio, Cheek LEDs, Capacitive Touch, Vibration Motor, Solenoid, 4x IR sensors |
+
+| ATmega328PB Port | Arduino / Board Pin | Peripheral / Timer | Connected Component | Notes & Electrical Interface |
+| :--- | :--- | :--- | :--- | :--- |
+| `PD0` | `D0` | GPIO Input | Back IR Sensor `OUT` | Moved from `A4` to keep `PC4` free for I2C `SDA0` |
+| `PD1` | `D1` | `OC4A` (Timer4 PWM) | PAM8302 Audio `A+` | $62.5\text{ kHz}$ Fast PWM via passive RC low-pass filter (`A-` to `GND`) |
+| `PD2` | `D2` | GPIO Output | TB6612FNG `AIN1` | Left motor direction 1 |
+| `PD3` | `D3` | GPIO Output | TB6612FNG `AIN2` | Left motor direction 2 |
+| `PD4` | `D4` | GPIO Output | TB6612FNG `BIN1` | Right motor direction 1 |
+| `PD5` | `D5` | GPIO Output | TB6612FNG `BIN2` | Right motor direction 2 |
+| `PD6` | `D6` | GPIO Output | Cheek / Eye LED 1 | Current-limited anode (`+`) to `GND` |
+| `PD7` | `D7` | GPIO Output | Punch Solenoid N-MOSFET Gate | $220\,\Omega$ series gate resistor, $10\text{ k}\Omega$ pull-down, flyback diode |
+| `PB0` | `D8` | GPIO Output | Vibration Motor N-MOSFET Gate | $220\,\Omega$ series gate resistor, $10\text{ k}\Omega$ pull-down, flyback diode |
+| `PB1` | `D9` | `OC1A` (Timer1 PWM) | TB6612FNG `PWMA` | Left motor speed PWM |
+| `PB2` | `D10` | `OC1B` (Timer1 PWM) | TB6612FNG `PWMB` | Right motor speed PWM |
+| `PB3` | `D11` | GPIO Output | Cheek / Eye LED 2 | Current-limited anode (`+`) to `GND` |
+| `PB4` / `PB7` | `D12` / `SW0` | GPIO Input (Pull-Up) | Mode Cycle Push-Button | Active-LOW to `GND` ($40\text{ ms}$ software debounce) |
+| `PB5` | `D13` | `LED0` (Onboard) | Mode / Activity Status LED | Off in Mode 1 (on during touch), Solid in Mode 2, Blinking in Mode 3 |
+| `PC0` | `A0` | `ADC0` | Capacitive Tail Touch Wire | Bare wire; CVD pre-charges internal `PE2` (`ADC6`) |
+| `PC1` | `A1` | GPIO Input (Pull-Up) | Right IR Sensor `OUT` | Active-LOW LM393 obstacle detector |
+| `PC2` | `A2` | GPIO Input (Pull-Up) | Front IR Sensor `OUT` | Active-LOW LM393 obstacle detector (Mode 1 & Mode 2) |
+| `PC3` | `A3` | GPIO Input (Pull-Up) | Left IR Sensor `OUT` | Active-LOW LM393 obstacle detector |
+| `PC4` | `A4` | `SDA0` (`TWI0` Slave) | Raspberry Pi `GPIO2` (Pin 3) | **5V internal pull-up disabled**; Pi provides $3.3\text{ V}$ pull-up |
+| `PC5` | `A5` | `SCL0` (`TWI0` Slave) | Raspberry Pi `GPIO3` (Pin 5) | **5V internal pull-up disabled**; Pi provides $3.3\text{ V}$ pull-up |
+| `PE0` *(Optional)* | — | Open-Drain Output | Raspberry Pi `GPIO17` (Pin 11) | Driven LOW ($0\text{ V}$) in Mode 3; High-Z float in Modes 1 & 2 ($3.3\text{ V}$ safe) |
+
+
 **Power Strategy:** A standard USB Power Bank delivers a main 5V supply that powers the ATmega328PB MCU, analog sensors, and low-power digital logic. High-current switching paths for the DC motors and punch solenoid are powered by seperate power bank and they are driven by MOSFET on a separate 12V rail to prevent voltage dips and ground bounce on the analog sensing lines.
 
 **Microcontroller:** ATmega328PB running bare-metal register-level C.
@@ -63,7 +97,7 @@ The Pikachu Battlebot is an interactive, multi-mode autonomous bot. Powered by a
 
 | Requirement ID | Description | Validation Method |
 |---|---|---|
-| SRS-01 | The MCU shall sequentially sample all 5 analog IR sensors using ADC interrupts. | Measured via logic analyzer toggling a debug GPIO pin inside the ADC interrupt service routine. |
+| SRS-01 | The MCU shall sequentially sample all 4 analog IR sensors using ADC interrupts. | Measured via logic analyzer toggling a debug GPIO pin inside the ADC interrupt service routine. |
 | SRS-02 | Upon detecting an obstacle within 15 cm in Default Mode, the MCU state machine shall simultaneously trigger jitter motion, LED pulsing, PCM sound output, and solenoid punching. | Measured using an oscilloscope capturing the IR sensor analog voltage drop against the motor/solenoid enable GPIO signals. |
 | SRS-03 | Upon receiving an active-high signal on the tail touch interrupt pin, the MCU shall drive the haptic motor PWM output. | Timed via logic analyzer capture on the haptic driver control line. |
 | SRS-04 | In Mode 2, when front IR readings indicate an obstacle closer than 10 cm, the navigation algorithm shall command a turn routine (stopping one wheel and driving the other) until the path clears. | Verified by observing motor driver PWM logic signals on an oscilloscope while placing barriers in front of the IR sensors. |
@@ -90,13 +124,13 @@ The master component inventory is maintained on the course BOM sheet: [ESE 5190 
 | **ATmega328PB**                       | MCU          | Main Microcontroller Board                        | Register-level C   | Provided / $\$5.00$  |
 | **USB Power Bank**                    | Power        | $5\text{ V}$ Output Power Bank                  | USB Power Rail     | Provided / $\$15.00$ |
 | **AP2112K-3.3 LDO**                   | Power        | $3.3\text{ V}$ Voltage Regulator                | Power Regulation   | $\$1.50$             |
+| **XL6019 Boost Convertor**            | Power        | $12V\text{ V}$ Boost Covertor               | Power Regulation   | $\$2.00$             |
 | **TB6612FNG**                         | Motor Driver | Dual H-Bridge Driver Module                       | PWM / GPIO         | $\$5.00$             |
 | **N20 Gear Motors ($\times 2$)**    | Actuators    | $6\text{ V}$ $200\text{ RPM}$ Micro DC Motors | Motor Outputs      | $\$8.00$             |
-| **Sharp GP2Y0A21YK0F ($\times 5$)** | Sensors      | Analog IR Distance Sensors                        | ADC Channels       | $\$25.00$            |
+| **WWZMDiB IR sensors ($\times 5$)** | Sensors      | Analog IR Distance Sensors                        | ADC Channels       | $\$8.00$            |
 | **TTP223 Module**                     | Sensor       | Capacitive Touch Sensor                           | External Interrupt | $\$1.50$             |
 | **Coin Vibration Motor**              | Actuator     | $3\text{ V}$ Haptic Motor                       | MOSFET / GPIO      | $\$2.00$             |
-| **5V Push-Pull Solenoid**             | Actuator     | $5\text{ V}$ Solenoid for punching arm          | MOSFET / GPIO      | $\$6.00$             |
-| **DFPlayer Mini**                     | Audio        | Audio breakout board                              | UART               | $\$1.50$             |
+| **12V Push-Pull Solenoid**             | Actuator     | $5\text{ V}$ Solenoid for punching arm          | MOSFET / GPIO      | $\$6.00$             |
 | **8-ohm 1W Speaker**                  | Audio        | Mini Enclosed Speaker                             | Amp Output         | $\$3.00$             |
 | **Raspberry Pi + Camera**             | Offloader    | Pi Zero/3B + Camera Module                        | UART (USART1)      | Provided               |
 | **ESP32 Feather**                     | Wireless     | Wi-Fi/BT Module (Pass-through bridge)             | UART (USART0)      | Provided / $\$8.00$  |
@@ -104,17 +138,17 @@ The master component inventory is maintained on the course BOM sheet: [ESE 5190 
 
 ## 8. Final Demo Goals
 
-**Setup:** Tabletop enclosure setup in Detkin Lab during demo day.
+**Setup:** Tabletop setup in Africk Lab during demo day.
 
 **Demonstration Execution:**
 
-**Default Mode:** Show 5-side proximity detection triggering simultaneous jittering movements, eye/cheek LED animation, PCM "Pika Pika" sound playback over I2C, and single solenoid punch actuation. Demonstrate touching the tail to trigger haptic vibration.
+**Default Mode:** Show 4-side proximity detection triggering cheek LED animation, "Pikachu" sound playback using PCM, and single solenoid punch actuation. Demonstrate touching the tail to trigger haptic vibration.
 
-**Mode 2:** Toggle the physical switch to enter line and wall-following mode. Demonstrate autonomous obstacle avoidance and dynamic turning routines driven by the analog IR sensors.
+**Mode 2:** Toggle the physical switch to enter obstacle avoidance mode. Demonstrate autonomous obstacle avoidance and dynamic turning routines driven by the IR sensors.
 
-**Mode 3 / Advanced:** Demonstrate face tracking via the Raspberry Pi camera module, streaming navigation vectors over UART to drive toward the user and trigger Default Mode reactions upon reaching close range.
+**Mode 3 / Advanced:** Demonstrate face tracking via the Raspberry Pi camera module, streaming navigation vectors over I2C to drive toward the user.
 
-**Constraints:** Requires a flat surface with elevated borders, stable ambient lighting for camera face detection, and battery charge management across the 60-minute evaluation period.
+**Constraints:** Requires a flat surface with elevated borders, stable ambient lighting for IR and camera face detection, and power bank charge management.
 
 ## 9. Sprint Planning & Work Distribution
 
@@ -122,13 +156,13 @@ The master component inventory is maintained on the course BOM sheet: [ESE 5190 
 
 We will do all the work together during lab hours and on Wednesdays after class. Charu will be the designated software manager, Prabhmeet will be the integration manager and Sujal will be the hardware manager. The details of these roles will be mentioned in our Sprints.
 
-### Milestone Schedule
+### Milestone Schedule and Updates
 
-**Sprint 1 (Nov 13):** Power regulation verified on bench; bare-metal motor PWM and ADC IR reading operational; basic I2C audio streaming verified on DAC test board.
+**Sprint 1 (Nov 13):** Power regulation verified on bench haptic feedback from tail verified using touch ADC and vibration motor. 
 
-**Sprint 2 (Nov 20):** Chassis assembly completed; Default Mode parallel state machine integrated with touch interrupt and solenoid drivers; Mode 2 turning logic validated.
+**Sprint 2 (Nov 20):** 3D model assembly completed; Default Mode integrated with touch interrupt and solenoid drivers; Mode 2 90degree turning logic using Ultrasonic sensors validated.
 
-**MVP Demo (Nov 20):** Fully assembled rover capable of autonomous motion, obstacle avoidance via IR feedback, touch response, and audio/visual output.
+**MVP Demo (Nov 20):** Fully assembled circuitry capable of autonomous motion, obstacle avoidance via IR feedback, touch response, and audio/visual output.
 
 ## 2. Advanced Features
 
@@ -200,7 +234,7 @@ Proximity Detection (Ultrasonic Workaround): Confirmed on hardware that objects 
 
 Synchronized Audio & Visual Feedback: Verified through bench testing that detecting an object simultaneously plays the Pikachu audio clip through the PAM8302 speaker and blinks the PD4 LED at a 50% duty cycle for 3 seconds before cleanly returning both outputs to idle.  
 
-Observations & Debugging Notes: During initial bring-up, the speaker produced no sound even though the LED blinked for the full response window. Toggling the external 5V line on VIN produced a speaker pop, confirming the amplifier and speaker were functional and isolating the issue to the MCU-to-amp signal path.  
+Observations & Debugging Notes: During initial bring-up, the speaker produced no sound even though the LED blinked for the full response window. Toggling the external 5V line on VIN produced a speaker pop, confirming the amplifier and speaker were functional and isolating the issue to the MCU-to-amp signal path. Speaker also needed additional RC filtering on Audio output pin.  
 
 Troubleshooting revealed two key fixes: accounting for the 32-pin ATmega328PB package pinout (where PB1 is physical Pin 13 rather than Pin 15 as on 28-pin DIP variants, prompting us to output PWM on both PD6 and PB1) and ensuring a solid common ground between the external 5V supply and the microcontroller. Using a stripped-down 1 kHz square-wave beep test verified signal continuity before switching back to the 16 kHz PCM audio. Overriding CKDIV8 in software also ensured accurate microsecond echo timing and prevented slow-motion audio playback. So far, the touch input, haptic motor, ultrasonic proximity workaround, LED indicator, PAM8302 amplifier, and speaker have been functionally verified; the IR sensors (once delivered), N20 drivetrain motors, TB6612FNG driver, and solenoid remain to be integrated next.  
 
@@ -239,7 +273,7 @@ Enclosure Fabrication: Begin 3D printing the finalized CAD enclosure.
 - **Microcontroller & Clock:** Bare-metal `ATmega328PB` running at **8 MHz** using software `CLKPR` prescaler override.
 - **Mobility & Obstacle Sensing:** Front-mounted `HC-SR04` ultrasonic sensor paired with a `TB6612FNG` dual H-bridge driver powering two DC gear motors.
 - **Audio & Visual Feedback:** Hardware PWM audio output feeding a `PAM8302` Class-D mono amplifier and speaker, paired with a current-limited status/cheek LED and a debounced mode-selection push-button.
-- **Haptics & Punch Actuation:** Isolated high-current subsystem driven by two logic-level N-channel MOSFETs (`220 Ω` series gate resistors, `10 kΩ` gate-to-ground pull-downs, and parallel flyback diodes across inductive loads) controlling a coin vibration motor (triggered by a bare capacitive touch wire on `PC0`) and a punch solenoid (triggered by a push-button on `PD4`).
+- **Haptics & Punch Actuation:** Isolated high-current subsystem driven by two logic-level N-channel MOSFETs (`220 Ω` series gate resistors, `10 kΩ` gate-to-ground pull-downs, and parallel flyback diodes across inductive loads) controlling a vibration motor (triggered by a bare capacitive touch wire on `PC0`) and a punch solenoid (triggered by a push-button on `PD4`).
 - **Mechanical Chassis:** Custom 3D-printed Pikachu body shell fabricated at UPenn's AddLab.
 
 ---
@@ -257,9 +291,10 @@ Enclosure Fabrication: Begin 3D printing the finalized CAD enclosure.
 
 For the MVP demonstration, we are showcasing the physical 3D-printed Pikachu shell alongside three validated functional subsystems:
 
-1. **Default Mode (Proximity Audio & Visual Reaction):** Waving a hand within **20 cm** of the front `HC-SR04` triggers a 3-second *"Pika"* vocalization through the `PAM8302` speaker while blinking the LED at **2 Hz**.
-2. **Mode 1 (Autonomous Right-Turn Obstacle Avoidance):** Pressing the mode toggle switch disables audio, brings the `TB6612FNG` out of standby, drives both DC wheels forward, and autonomously stops and pivots right whenever an obstacle blocks the front path within **25 cm**.
-3. **Capacitive Haptics & Solenoid Bench Demo:** Touching the bare capacitive tail wire activates the coin vibration motor via MOSFET switching, and pressing the actuation button fires the punch solenoid safely on an isolated external supply rail.
+1. **Default Mode (Proximity & Visual Reaction):** Waving a hand within **20 cm** of the front `HC-SR04` triggers a 3-second *"Pikachu"* vocalization through the `PAM8302` speaker while blinking the LED at **2 Hz** and initiates punch solenoid.
+2. **Mode 1 (Autonomous Right-Turn Obstacle Avoidance):** Pressing the mode toggle switch disables audio, brings the `TB6612FNG` out of standby, drives both DC wheels forward, and autonomously stops and pivots right whenever an obstacle blocks the front path within **5 cm**.
+3. **Capacitive Haptics & Solenoid Bench Demo:** Touching the bare capacitive tail wire activates the vibration motor via MOSFET switching.
+
 ![ MVP Demo circuit](mvp-demo-circuit.jpeg)
 
 ---
@@ -346,7 +381,7 @@ You can also view the demonstration video directly in the repository titled `Fin
 #### 3.1 Software Requirements Specification (SRS) Results
 
 **Overall SRS Performance Commentary:**
-Our unified bare-metal `ATmega328PB` firmware (`pikachu_main.c`, running at `16 MHz`) and Raspberry Pi 4 vision daemon (`face_follow_i2c.py`) satisfied our real-time motor control, audio synthesis, capacitive touch sensing, and inter-processor communication requirements. Where we adapted from our initial proposal, each change improved deterministic timing and simplified hardware integration:
+Our unified bare-metal `ATmega328PB` firmware (`pikachu_main.c`, running at `16 MHz`) and Raspberry Pi 4 based (`face_follow_i2c.py`) satisfied our real-time motor control, audio processing, capacitive touch sensing, and I2C based communication requirements. Where we adapted from our initial proposal, each change improved deterministic timing and simplified hardware integration:
 1. **Directional IR & CVD Touch Integration (`SRS-01`, `SRS-03`):** Instead of interrupt-driven analog Sharp IR scanning, we polled 4 fast digital LM393 IR sensors (`PC1–PC3`, `PD0`) in our non-blocking main loop alongside a `10 ms` bare-metal Capacitive Voltage Divider (CVD) ADC routine (`PC0`/`ADC0` with internal `PE2`/`ADC6` reference pre-charge).
 2. **Direct `PROGMEM`-to-PWM Audio (`SRS-05`):** Instead of streaming audio over I2C to an external MCP4725 DAC, we streamed 14,400 samples of 8-bit unsigned PCM audio (`pikahappy.h`) directly from Flash (`PROGMEM`) via a `16,000 Hz` `Timer3` CTC interrupt into `Timer4` 8-bit Fast PWM (`OC4A` / `PD1`), keeping the I2C bus dedicated to vision packets.
 3. **Consolidated I2C Vision Protocol (`SRS-06`):** Instead of 8-byte ASCII UART telemetry frames, we implemented a 5-byte binary I2C Slave protocol (`0x12`, `[0x01, L_lo, L_hi, R_lo, R_hi]` at `25 Hz`) with soft-start PWM slewing and a `300 ms` safety watchdog.
@@ -385,13 +420,13 @@ Our hardware design successfully isolated high-current inductive actuators (two 
 
 ### 4. Conclusion
 
-Building the **Pikachu Battlebot** demonstrated how embedded engineering shifts when moving from isolated bench modules to a fully integrated, multi-actuator system. Early in development, testing individual peripherals—such as capacitive touch sensing, proximity detection, and `16 kHz` PWM audio—was straightforward. The core challenge emerged during system integration, where hardware timers, pin assignments, inductive power spikes, and mixed `5V`/`3.3V` logic levels had to coexist reliably inside a compact 3D-printed chassis.
+Building the **Pikachu Battlebot** demonstrated how embedded engineering shifts when moving from isolated bench modules to a fully integrated, multi-actuator system. Early in development, testing individual peripherals—such as capacitive touch sensing, proximity detection, and `16 kHz` PCM audio—was straightforward. The core challenge emerged during system integration, where hardware timers, pin assignments, inductive power spikes, and mixed '12V'/`5V`/`3.3V` logic levels had to coexist reliably inside a compact 3D-printed chassis.
 
 Several design decisions worked especially well. Implementing a bare-metal **Capacitive Voltage Divider (CVD)** on `ADC0` with internal `PE2` (`ADC6`) pre-charging eliminated an external touch IC while keeping `PC4`/`PC5` completely safe for `3.3V` Raspberry Pi I2C communication. Likewise, structuring `pikachu_main.c` around non-blocking `1 ms` state machines—complete with `80 ms` active motor short-braking, soft-start PWM slewing, and a `300 ms` I2C watchdog—prevented current shoot-through and runaway motor behavior. We are most proud of uniting three distinct operating modes (interactive audio/LED/solenoid reactions, 4-sensor autonomous IR room navigation, and offloaded OpenCV face following) into a single cohesive robot controlled by one debounced mode switch.
 
 We encountered several unanticipated obstacles that required engineering pivots:
 * **Pin & Timer Contention:** Merging our early prototype modules created pin collisions on `PC0`, `PD3`, `PD4`, and `PD5`, as well as a voltage conflict between CVD pre-charging on `PC5` and `3.3V` Pi `SCL`. Remapping the back IR sensor to `PD0`, moving audio PWM to `Timer4` (`OC4A` / `PD1`), and moving CVD reference charging to `PE2` resolved all conflicts cleanly.
-* **Component & Protocol Pivots:** Delivery delays on analog Sharp IR sensors led us to prototype with an `HC-SR04` ultrasonic sensor before standardizing on 4 digital LM393 IR sensors for fast multi-directional obstacle detection. We also consolidated Raspberry Pi communication onto I2C (`0x12`), enabling the Pi daemon (`face_follow_i2c.py`) to poll the ATmega's active mode byte and keep the camera in low-power sleep (`~0%` CPU) until Mode 3 is selected.
+* **Component & Protocol Pivots:** Delivery delays on analog Sharp IR sensors led us to prototype with an `HC-SR04` ultrasonic sensor before standardizing on 4 digital LM393 IR sensors for fast multi-directional obstacle detection. We also consolidated Raspberry Pi communication onto I2C (`0x12`), enabling the Pi  (`face_follow_i2c.py`) to poll the ATmega's active mode byte and keep the camera in low-power sleep (`~0%` CPU) until Mode 3 is selected.
 * **Inductive Load Sequencing:** To prevent high-current solenoid pulses from browning out the `5V` rail while audio played, we sequenced Mode 1 so the `100 ms` punch fires immediately *after* the PCM audio clip finishes.
 
 If we were to build a second revision, we would design a custom 2-layer PCB with dedicated star-ground planes and keyed JST connectors to replace jumper-wire harnesses, freeing up internal volume and improving mechanical serviceability. Next steps for the project include re-integrating the ESP32 Feather wireless bridge for smartphone remote control and upgrading the Raspberry Pi vision pipeline from Haar cascades to a quantized neural network (such as MobileNet-SSD) for robust multi-angle person tracking.
