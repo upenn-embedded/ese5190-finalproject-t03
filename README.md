@@ -108,8 +108,6 @@ The robot cycles through three distinct operating modes via a debounced push-but
 
 ### 6. Hardware Requirements Specification (HRS) Results
 
-> **Overall HRS Performance Commentary:** Our hardware design successfully isolated high-current inductive actuators (two N20 DC gear motors, a $5\,\text{V}$ push-pull solenoid, and a coin vibration motor) from the $5\,\text{V}$ ATmega328PB logic rail and $3.3\,\text{V}$ peripherals. Using low-side N-channel MOSFET switches ($220\,\Omega$ series gate resistors, $10\,\text{k}\Omega$ pull-downs, and flyback diodes) and keeping internal $5\,\text{V}$ pull-ups disabled on `PC4`/`PC5` prevented both MCU brownout resets and $3.3\,\text{V}$ Raspberry Pi I2C bus damage.
-
 | ID | Description | Validation Outcome |
 | :--- | :--- | :--- |
 | **HRS-01** | **Multi-Rail Power & $3.3\,\text{V}$ I2C Domain Isolation:** The power architecture shall isolate high-current actuator switching from the $5\,\text{V}$ logic rail and ensure Raspberry Pi I2C/wakeup lines (`PC4`, `PC5`, `PE0`) never exceed $3.3\,\text{V}$. | **Confirmed.** Disabling internal $5\,\text{V}$ pull-ups on `PC4`/`PC5` and using open-drain signaling on `PE0` maintained safe $3.3\,\text{V}$ I2C logic levels while preventing MCU brownouts during simultaneous motor and solenoid switching. |
