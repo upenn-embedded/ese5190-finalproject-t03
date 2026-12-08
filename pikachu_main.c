@@ -187,7 +187,7 @@ static void timer0_millis_init(void) {
     TIMSK0 = (1 << OCIE0A);
 }
 
-/* ===================== 16 kHz PCM AUDIO ENGINE (Timer3 + Timer4) ===================== */
+/* 16 kHz PCM AUDIO ENGINE (Timer3 + Timer4) */
 
 static volatile uint16_t g_audio_sample_idx = 0;
 static volatile uint8_t  g_audio_loops_left = 0;
@@ -252,7 +252,7 @@ static void audio_stop(void) {
     OCR4A = 128;
 }
 
-/* ===================== I2C SLAVE + RPI WAKEUP (TWI0) ===================== */
+/* I2C SLAVE + RPI WAKEUP (TWI0)*/
 
 #define TWI_ACK  ((1 << TWEN) | (1 << TWIE) | (1 << TWINT) | (1 << TWEA))
 #define TWI_NACK ((1 << TWEN) | (1 << TWIE) | (1 << TWINT))
@@ -280,8 +280,6 @@ static void twi0_slave_init(void) {
 #elif defined(PRTWI)
     PRR0 &= ~(1 << PRTWI);
 #endif
-    // Keep internal 5V pull-ups strictly OFF on PC4 (SDA) & PC5 (SCL)!
-    // Raspberry Pi supplies 3.3V I2C pull-ups on GPIO2 / GPIO3.
     DDRC  &= ~((1 << I2C_SDA_PIN) | (1 << I2C_SCL_PIN));
     PORTC &= ~((1 << I2C_SDA_PIN) | (1 << I2C_SCL_PIN));
 
@@ -293,7 +291,7 @@ static void twi0_slave_init(void) {
 
 ISR(TWI0_vect) {
     switch (TWSR0 & 0xF8) {
-        /* Slave Receiver: Raspberry Pi writes [0x01, L_lo, L_hi, R_lo, R_hi] */
+      
         case 0x60: // SLA+W received, ACK returned
         case 0x68:
             twi_idx = 0;
@@ -347,7 +345,7 @@ ISR(TWI0_vect) {
     }
 }
 
-/* ===================== TB6612FNG MOTOR DRIVER ===================== */
+/* TB6612FNG MOTOR DRIVER */
 
 static void motors_init(void) {
     DDRB |= (1 << PWMA_PIN) | (1 << PWMB_PIN);
@@ -453,7 +451,7 @@ static int16_t slew_step(int16_t cur, int16_t target) {
     }
 }
 
-/* ===================== IR SENSORS & GPIO ===================== */
+/*IR SENSORS & GPIO*/
 
 static void io_peripherals_init(void) {
     // Outputs: Solenoid (PD7), LED1 (PD6), Vibration (PB0), LED2 (PB3), Mode LED (PB5)
@@ -463,16 +461,12 @@ static void io_peripherals_init(void) {
     PORTD &= ~((1 << SOLENOID_PIN) | (1 << LED1_PIN));
     PORTB &= ~((1 << VIBRATION_PIN) | (1 << LED2_PIN) | (1 << MODE_LED_PIN));
 
-    // Front, Left, Right IR sensors on PC1..PC3 with weak pull-ups
-    // (PC4 & PC5 are left untouched here for 3.3V I2C!)
     DDRC  &= ~((1 << IR_FRONT_PIN) | (1 << IR_LEFT_PIN) | (1 << IR_RIGHT_PIN));
     PORTC |=  ((1 << IR_FRONT_PIN) | (1 << IR_LEFT_PIN) | (1 << IR_RIGHT_PIN));
 
-    // Back IR sensor on PD0 (D0) as input (no extra pull-up needed; Xplained Mini + LM393 pull up)
     DDRD  &= ~(1 << IR_BACK_PIN);
     PORTD &= ~(1 << IR_BACK_PIN);
 
-    // External mode button (PB4 / D12) and onboard SW0 (PB7) with internal pull-ups
     DDRB  &= ~((1 << MODE_BTN_EXT_PIN) | (1 << MODE_BTN_SW0_PIN));
     PORTB |=  ((1 << MODE_BTN_EXT_PIN) | (1 << MODE_BTN_SW0_PIN));
 }
@@ -534,7 +528,7 @@ static inline bool mode_button_raw_pressed(void) {
            ((PINB & (1 << MODE_BTN_SW0_PIN)) == 0);
 }
 
-/* ===================== CAPACITIVE TOUCH (CVD ON ADC0) ===================== */
+/* CAPACITIVE TOUCH (CVD ON ADC0) */
 
 static void touch_adc_init(void) {
     PRR0  &= ~(1 << PRADC);
@@ -543,19 +537,15 @@ static void touch_adc_init(void) {
 }
 
 static uint16_t read_touch_cvd(void) {
-    // 1. Discharge external touch wire on PC0 (A0) to GND
     DDRC  |=  (1 << TOUCH_SENSE_PIN);
     PORTC &= ~(1 << TOUCH_SENSE_PIN);
     _delay_us(10);
 
-    // 2. Pre-charge internal ADC S&H capacitor via internal PE2 (ADC6)
-    //    (Keeps PC5/A5 completely free and 3.3V-safe for Raspberry Pi I2C SCL!)
     DDRE  |= (1 << TOUCH_REF_PE_PIN);
     PORTE |= (1 << TOUCH_REF_PE_PIN);
     ADMUX  = (1 << REFS0) | TOUCH_REF_ADC_CH;
     _delay_us(10);
 
-    // 3. Float PC0 and switch MUX to ADC0 inside brief critical section
     uint8_t sreg = SREG;
     cli();
     DDRC  &= ~(1 << TOUCH_SENSE_PIN);
@@ -576,7 +566,7 @@ static uint16_t read_touch_filtered(void) {
     return (uint16_t)(sum >> 4);
 }
 
-/* ===================== MAIN APPLICATION ===================== */
+/* Main*/
 
 int main(void) {
     CLKPR = (1 << CLKPCE);
@@ -600,7 +590,6 @@ int main(void) {
     bool btn_last_raw = false;
     uint32_t btn_debounce_ts = 0;
 
-    // Touch polling & drift timers (used in Mode 1 & Mode 2 only)
     uint32_t last_touch_ms = 0;
     uint32_t last_drift_ms = 0;
 
@@ -627,9 +616,6 @@ int main(void) {
     while (1) {
         uint32_t now = millis_now();
 
-        /* -----------------------------------------------------------
-         * 1. Debounced Push-Button Mode Cycle: Mode 1 -> Mode 2 -> Mode 3 -> Mode 1
-         * ----------------------------------------------------------- */
         bool raw_pressed = mode_button_raw_pressed();
         if (raw_pressed != btn_last_raw) {
             btn_last_raw = raw_pressed;
@@ -637,7 +623,7 @@ int main(void) {
         }
         if ((now - btn_debounce_ts) >= DEBOUNCE_MS && raw_pressed != btn_stable) {
             btn_stable = raw_pressed;
-            if (btn_stable) { // Button pressed
+            if (btn_stable) {
                 // Cleanly reset all outputs on every mode transition
                 audio_stop();
                 motors_coast_stop();
@@ -684,9 +670,7 @@ int main(void) {
             }
         }
 
-        /* -----------------------------------------------------------
-         * 2. Tail Capacitive Touch -> Vibration Motor (Mode 1 ONLY)
-         * ----------------------------------------------------------- */
+        /*2. Tail Capacitive Touch -> Vibration Motor (Mode 1 ONLY) */
         if (mode == MODE_1_STATIONARY) {
             if ((now - last_touch_ms) >= 10) {
                 last_touch_ms = now;
@@ -709,9 +693,7 @@ int main(void) {
             }
         }
 
-        /* -----------------------------------------------------------
-         * 3. Active Mode Execution
-         * ----------------------------------------------------------- */
+        /* 3. Active Mode Execution */
         if (mode == MODE_1_STATIONARY) {
             /* == MODE 1: 5s 50% LED BLINK + 2x AUDIO (1s GAP) -> SOLENOID PUNCH == */
             motors_coast_stop();
@@ -722,7 +704,6 @@ int main(void) {
                 case M1_IDLE:
                     solenoid_set(false);
                     if (front_near) {
-                        // Start 5-second 50% duty-cycle LED blink + 1st Pikachu sound
                         led_blink_active   = true;
                         led_blink_start_ms = now;
                         audio_start(1);
@@ -733,7 +714,6 @@ int main(void) {
                 case M1_PLAY_AUDIO_1:
                     solenoid_set(false);
                     if (!g_audio_playing) {
-                        // 1st sound finished -> start 1-second silence gap
                         m1_timer_ms = now;
                         m1_state    = M1_AUDIO_GAP;
                     }
@@ -742,7 +722,6 @@ int main(void) {
                 case M1_AUDIO_GAP:
                     solenoid_set(false);
                     if ((now - m1_timer_ms) >= AUDIO_GAP_MS) {
-                        // 1-second gap elapsed -> play 2nd Pikachu sound
                         audio_start(1);
                         m1_state = M1_PLAY_AUDIO_2;
                     }
@@ -751,7 +730,6 @@ int main(void) {
                 case M1_PLAY_AUDIO_2:
                     solenoid_set(false);
                     if (!g_audio_playing) {
-                        // 2nd sound finished -> fire solenoid punch!
                         solenoid_set(true);
                         m1_timer_ms = now;
                         m1_state    = M1_PUNCHING;
@@ -768,7 +746,6 @@ int main(void) {
 
                 case M1_COOLDOWN:
                     solenoid_set(false);
-                    // Wait until full 5s LED blink AND post-punch cooldown both finish
                     if (!led_blink_active && (now - m1_timer_ms) >= SOLENOID_COOLDOWN_MS) {
                         m1_state = M1_IDLE;
                     }
@@ -782,7 +759,6 @@ int main(void) {
                     break;
             }
 
-            // Non-blocking 50% duty-cycle LED blinker (250 ms ON / 250 ms OFF for 5.0 s)
             if (led_blink_active) {
                 uint32_t elapsed_blink = now - led_blink_start_ms;
                 if (elapsed_blink < LED_BLINK_TOTAL_MS) {
@@ -797,7 +773,7 @@ int main(void) {
             }
 
         } else if (mode == MODE_2_AVOIDANCE) {
-            /* ================= MODE 2: 2-MOTOR ROOMBA AVOIDANCE ================= */
+            /*  MODE 2:obstacle avoidance*/
             solenoid_set(false);
             vibration_set(false);
             leds_set(false);
@@ -908,13 +884,11 @@ int main(void) {
             }
 
         } else {
-            /* =========== MODE 3: RASPBERRY PI I2C FACE FOLLOWING ONLY =========== */
-            // Strictly keep all non-motor peripherals OFF in Mode 3
+            /* MODE 3: Rpi face follow */
             solenoid_set(false);
             vibration_set(false);
             leds_set(false);
 
-            // 1. Check for new motor packet from Raspberry Pi over I2C
             if (i2c_pkt_new) {
                 int16_t l, r;
                 uint8_t sreg = SREG;
@@ -928,10 +902,9 @@ int main(void) {
                 m3_tgt_r = limit_i2c_pwm(r);
                 m3_last_cmd_ms = now;
                 m3_stopped = false;
-                PINB = (1 << MODE_LED_PIN); // Toggle LED0 on incoming packets
+                PINB = (1 << MODE_LED_PIN); //Led toggle
             }
 
-            // 2. Soft-start slew ramping every 10 ms (lowers motor inrush on boost rail)
             if ((now - m3_last_ramp_ms) >= RAMP_INTERVAL_MS) {
                 m3_last_ramp_ms = now;
                 m3_cur_l = slew_step(m3_cur_l, m3_tgt_l);
@@ -940,7 +913,6 @@ int main(void) {
                 motor_set_right_signed(m3_cur_r);
             }
 
-            // 3. Safety watchdog: stop motors if Pi hasn't woken up yet or stops sending
             if (!m3_stopped && (now - m3_last_cmd_ms) > I2C_TIMEOUT_MS) {
                 motors_coast_stop();
                 m3_tgt_l = m3_tgt_r = 0;
@@ -948,7 +920,6 @@ int main(void) {
                 m3_stopped = true;
             }
 
-            // Slow 400 ms blink on LED0 while waiting for Pi wakeup/stream
             if (m3_stopped && (now - m3_led_blink_ms) >= 400) {
                 m3_led_blink_ms = now;
                 PINB = (1 << MODE_LED_PIN);
