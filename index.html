@@ -174,7 +174,7 @@
       <h2>4. Hardware Requirements Specification (HRS) Validation</h2>
       <p class="section-lead">
         High-current inductive actuators (two N20 gear motors, 5V push-pull solenoid, and coin vibration motor) were isolated from the 5V MCU rail and 3.3V Pi I2C bus
-        using low-side N-channel MOSFETs (220 Ω gate resistors, 10 kΩ pull-downs, flyback diodes) and keeping 5V internal pull-ups disabled on <code>PC4</code>/<code>PC5</code>. Click any capture to view full size.
+        using two set of power banks (1-for 12v supply and 2-for Rpi and Atmega). N-channel MOSFETs (220 Ω gate resistors, 10 kΩ pull-downs, flyback diodes) were used to drive solenoid and vibration motor.<code>PC4</code>/<code>PC5</code>. Click any capture to view full size.
       </p>
 
       <div class="table-wrapper">
@@ -189,12 +189,12 @@
           <tbody>
             <tr>
               <td><strong>HRS-02</strong></td>
-              <td>Directional LM393 IR sensors detect obstacles across ~5–20 cm with a clean logic-low output (&lt; 0.8 V).</td>
+              <td>Directional LM393 IR sensors detect obstacles across ~5 cm with a clean logic-low output (&lt; 0.8 V).</td>
               <td><strong>Confirmed.</strong> Tape-measure and oscilloscope testing (<code>validation/hrs02_ir_sensor_validation.jpg</code>, <code>5.00 V/div</code>) confirmed transition from <code>~5.0 V</code> to <code>~0 V</code> at <code>~2 in</code> (<code>5 cm</code>).</td>
             </tr>
             <tr>
               <td><strong>HRS-05</strong></td>
-              <td>Low-side N-channel MOSFET driver (<code>PD7</code> gate) switches the 5V push-pull solenoid (100 ms pulse) safely with flyback clamping and zero MCU resets.</td>
+              <td>Low-side N-channel MOSFET driver (<code>PD7</code> gate) switches the 12V push-pull solenoid (100 ms pulse) safely with flyback clamping and zero MCU resets.</td>
               <td><strong>Confirmed.</strong> Oscilloscope capture (<code>validation/hrs05_solenoid_nmos.png</code>, <code>2.00 V/div</code>, <code>100 ns/div</code>) shows clean switching (<code>ΔY = -4.61 V</code>) with flyback diode protection and no brownouts.</td>
             </tr>
             <tr>
@@ -213,7 +213,7 @@
           </a>
           <div class="media-caption">
             <h3>HRS-02: IR Sensor Validation (1/4)</h3>
-            <p>Bench validation capture (<code>ir1.jpeg</code>) for LM393 IR obstacle detection.</p>
+            <p>Trigger distance measurement(<code>ir1.jpeg</code>) for LM393 IR obstacle detection.</p>
           </div>
         </div>
         <div class="media-card">
@@ -222,7 +222,7 @@
           </a>
           <div class="media-caption">
             <h3>HRS-02: IR Sensor Validation (2/4)</h3>
-            <p>Bench validation capture (<code>ir2.jpeg</code>) for LM393 IR obstacle detection.</p>
+            <p>Signal pulled low showing obstacle detection (LM393 is open-collector comparator).(<code>ir2.jpeg</code>)</p>
           </div>
         </div>
         <div class="media-card">
@@ -231,7 +231,7 @@
           </a>
           <div class="media-caption">
             <h3>HRS-02: IR Sensor Validation (3/4)</h3>
-            <p>Bench validation capture (<code>ir3.jpeg</code>) for LM393 IR obstacle detection.</p>
+            <p>Signal is high showing no obstacle detection.(<code>ir3.jpeg</code>)</p>
           </div>
         </div>
         <div class="media-card">
@@ -240,7 +240,7 @@
           </a>
           <div class="media-caption">
             <h3>HRS-02: IR Sensor Validation (4/4)</h3>
-            <p>Bench validation capture (<code>ir4.jpeg</code>) for LM393 IR obstacle detection.</p>
+            <p>Trigger capture for IR sensor showing the switching when obstacle is detected.(<code>ir4.jpeg</code>)</p>
           </div>
         </div>
         <div class="media-card">
@@ -248,8 +248,8 @@
             <img src="5.jpeg" alt="HRS-05 Solenoid MOSFET Validation" class="media-img" />
           </a>
           <div class="media-caption">
-            <h3>HRS-05: Solenoid MOSFET Capture</h3>
-            <p>Switching capture on <code>PD7</code> with flyback diode clamping (<code>ΔY = -4.61 V</code>).</p>
+            <h3>HRS-03: Solenoid MOSFET Capture</h3>
+            <p>Switching capture ON when front IR detects the object, MCU switched MOSFET ON. <code>PD7</code></p>
           </div>
         </div>
         <div class="media-card">
@@ -257,8 +257,41 @@
             <img src="6.jpeg" alt="HRS-06 Haptic MOSFET Capture" class="media-img" />
           </a>
           <div class="media-caption">
-            <h3>HRS-06: Haptic MOSFET Capture</h3>
-            <p>Switching capture on <code>PB0</code> maintaining clean <code>ADC0</code> capacitive sensing.</p>
+            <h3>HRS-04: Haptic MOSFET Capture</h3>
+            <p>Switching capture ON when capacitve input wire is touched, MCU triggers MOSFET ON.</p>
+          </div>
+        </div>
+         <div class="media-card">
+          <video class="media-video" controls playsinline preload="metadata">
+            <source src="capacitive_touch.mp4" type="video/mp4" />
+            Your browser does not support HTML5 video.
+          </video>
+          <div class="media-caption">
+            <h3>HRS-05: Capacitive Touch Input Validation</h3>
+            <p>The waveform shows capacitor is charged showing Vpp waveform, but when the wire 
+              on A0 pin is touched the capacitor discharges showing the significant drop in
+              Vpp(<code>capacitive_touch.mp4</code>).</p>
+          </div>
+        </div>
+         <div class="media-card">
+          <video class="media-video" controls playsinline preload="metadata">
+            <source src="pwm_motor_control.mp4" type="video/mp4" />
+            Your browser does not support HTML5 video.
+          </video>
+          <div class="media-caption">
+            <h3>HRS-06: PWM Motor Control Validation</h3>
+            <p>The video shows the PWM signal being generated to control the motor speed through PWMA and PWMB inputs of motor driver. In this video, one by one each IR sensor was 
+              intentionally triggered (mimicking the obstacle in mode 2). Hence, we see a blinking PWM signal. (<code>pwm_motor_control.mp4</code>).</p>
+          </div>
+        </div>
+         <div class="media-card">
+          <video class="media-video" controls playsinline preload="metadata">
+            <source src="pikachu_voice_validation.mp4" type="video/mp4" />
+            Your browser does not support HTML5 video.
+          </video>
+          <div class="media-caption">
+            <h3>HRS-07: Pikachu Voice Validation</h3>
+            <p>The video shows the PCM waveform being generated to control the PAM8302, when the capacitive touch input is detected. (<code>pikachu_voice_validation.mp4</code>).</p>
           </div>
         </div>
       </div>

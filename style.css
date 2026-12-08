@@ -336,6 +336,16 @@ tr:last-child td {
   cursor: zoom-in;
 }
 
+.media-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 460px;
+  object-fit: contain;
+  background: #090d12;
+  border-bottom: 1px solid var(--border);
+}
+
 .media-placeholder {
   aspect-ratio: 16 / 9;
   background: #090d12;
