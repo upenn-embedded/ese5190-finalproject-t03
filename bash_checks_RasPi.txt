@@ -1,0 +1,7 @@
+Bash Commands to verify Raspberry Pi
+
+i2cdetect -y 1
+
+python3 face_follow_i2c.py --dry-run --show
+
+python3 face_follow_i2c.py --wake-gpio 17
