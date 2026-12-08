@@ -209,12 +209,12 @@
             </tr>
             <tr>
               <td><strong>HRS-06</strong></td>
-              <td><code>TB6612FNG</code> motor driver inputs (<code>PWMA</code>/<code>PB1</code> and <code>PWMB</code>/<code>PB2</code>) receive clean <code>~7.8 kHz</code> hardware PWM that responds dynamically to IR obstacle triggers.</td>
+              <td><code>TB6612FNG</code> motor driver inputs (<code>PWMA</code>/<code>PB1</code> and <code>PWMB</code>/<code>PB2</code>) receive PWM that responds dynamically to IR obstacle triggers.</td>
               <td><strong>Confirmed.</strong> Oscilloscope video capture (<code>pwm_motor_control.mp4</code>) verifies continuous <code>Timer1</code> PWM generation modulating/blinking cleanly as each directional IR sensor is triggered in Mode 2.</td>
             </tr>
             <tr>
               <td><strong>HRS-07</strong></td>
-              <td><code>Timer4</code> audio output (<code>PD1</code> / <code>OC4A</code>) generates a <code>62.5 kHz</code> PCM-modulated PWM waveform conditioned for the <code>PAM8302</code> Class-D amplifier.</td>
+              <td><code>Timer4</code> audio output (<code>PD1</code> / <code>OC4A</code>) generates a PCM-modulated PWM waveform conditioned for the <code>PAM8302</code> Class-D amplifier.</td>
               <td><strong>Confirmed.</strong> Oscilloscope video capture (<code>pikachu_voice_validation.mp4</code>) confirms real-time 8-bit PCM duty-cycle modulation driving the <code>PAM8302</code> audio stage during trigger events.</td>
             </tr>
           </tbody>
