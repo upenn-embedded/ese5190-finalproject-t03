@@ -32,7 +32,7 @@
       <h1>Pikachu Battlebot — Final Report</h1>
       <p class="subtitle">
         Charu Shah • Prabhmeet Singh Chilana • Sujal Makwana<br />
-        Bare-metal ATmega328PB (16 MHz) &amp; Raspberry Pi 4 autonomous interactive bot.
+        Bare-metal ATmega328PB &amp; Raspberry Pi 4 autonomous interactive bot.
       </p>
       <div class="hero-actions">
         <a href="#video" class="btn-primary">Watch Final Demo (≤ 5 min)</a>
@@ -321,9 +321,16 @@
         <div class="card">
           <h3>What We Learned, What Went Well &amp; Proud Accomplishments</h3>
           <p>
-            Moving from isolated bench modules to a multi-actuator robot inside a compact 3D-printed shell taught us how real-time timers, interrupt timing, power rail isolation, and mixed 5V/3.3V logic interact under load.
-            Our CVD touch routine on <code>ADC0</code> with <code>PE2</code> pre-charging kept <code>PC4</code>/<code>PC5</code> safe for 3.3V Raspberry Pi I2C, while non-blocking 1 ms state machines with 80 ms motor short-braking, soft-start PWM slewing, and a 300 ms I2C watchdog prevented runaway motion.
-            We are most proud of uniting Mode 1 interactive reactions, Mode 2 4-sensor IR room navigation, and Mode 3 OpenCV face tracking under a single debounced mode switch.
+            Moving from isolated bench modules to a multi-actuator robot inside a compact 3D-printed shell taught us how 
+            real-time timers, interrupt timing, power rail isolation, and mixed 5V/3.3V logic interact under load.
+            Our CVD touch routine on <code>ADC0</code> with <code>PE2</code> pre-charging kept <code>PC4</code>/<code>PC5</code>
+            safe for 3.3V Raspberry Pi I2C, while non-blocking 1 ms state machines with 80 ms motor short-braking, 
+            soft-start PWM slewing, and a 300 ms I2C watchdog prevented runaway motion.
+            We are most proud of running an audiofile on ATmega328pb by converting it into header <code>pikahappy.h</code> file and saving it
+            on the flash memory and then using PCM (pulse code modulation) to play the audio file on the speaker.
+            The audio file is played when the obstacle is detected on the front IR sensor of the Pikachu Bot. Secondly, we have 
+            managed to use PD powerbank to suply instantaneous high current to the solenoid and motors without brownouts 
+            using bulk capacitor and diode at the input side of the boost-converter.
           </p>
         </div>
 
