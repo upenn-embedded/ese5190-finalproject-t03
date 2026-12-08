@@ -367,7 +367,7 @@ You can also view the demonstration video directly in the repository titled `Fin
 * **Exterior Views (Front, Side, and Rear):**
 [![Exterior](video-thumbnail.jpeg)](https://drive.google.com/file/d/1PFK_Izket4XTonP52TsjDaFVaDSA-NfF/view?usp=sharing)
 
-   *Custom 3D-printed Pikachu enclosure fabricated at UPenn's RPL/AddLab, spray painted and detailed face features at Tangen hall engineering studios, featuring illuminated eye and cheek LEDs, front-mounted hinged punch arm, 4 directional IR sensors, and capacitive tail touch wire.*
+   *Custom 3D-printed Pikachu enclosure fabricated at UPenn's AddLab, spray painted and detailed face features at Tangen hall engineering studios, featuring illuminated cheek LEDs, front-mounted solenoid punch arm, 4 directional IR sensors, and capacitive tail touch wire.*
 
 * **Interior Electronics & Wiring Harness:**
   ![](internal1.jpeg)
