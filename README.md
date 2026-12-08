@@ -19,7 +19,7 @@ Team Number:**3**
 
 ## 1. Abstract
 
-The Pikachu Battlebot is an interactive, multi-modal autonomous rover designed as an advanced smart toy. Powered by an ATmega328PB microcontroller running bare-metal C, the robot features five analog IR sensors for proximity and obstacle detection, touch-reactive tail haptics, animated eye and cheek LEDs, I2C digital audio playback, and a single-shot punching solenoid. The device operates across three distinct modes: an interactive excitation mode, an autonomous wall and line-following navigation mode, and an advanced computer vision tracking mode offloaded to a Raspberry Pi.
+The Pikachu Battlebot is an interactive, multi-mode autonomous bot. Powered by an ATmega328PB microcontroller running bare-metal C, the robot features four analog IR sensors for proximity and obstacle detection, touch-reactive tail haptics, cheek LEDs, PCM digital audio playback, and a punching solenoid. The device operates across three distinct modes: an interactive excitation mode, an autonomous obstacle avoiding navigation mode, and a face tracking mode offloaded to a Raspberry Pi that controls the motors on the bot and follows the face.
 
 ## 2. Motivation
 
@@ -32,21 +32,22 @@ The Pikachu Battlebot is an interactive, multi-modal autonomous rover designed a
 ## 3. System Block Diagram & Power Architecture
 <img width="1242" height="1122" alt="block" src="block.jpeg" />
 
-**Power Strategy:** A standard USB Power Bank delivers a main 5V supply that powers the ATmega328PB MCU, analog sensors, and low-power digital logic. High-current switching paths for the DC motors and punch solenoid are isolated by MOSFET on a separate 5V rail to prevent voltage dips and ground bounce on the analog sensing lines.
+**Power Strategy:** A standard USB Power Bank delivers a main 5V supply that powers the ATmega328PB MCU, analog sensors, and low-power digital logic. High-current switching paths for the DC motors and punch solenoid are powered by seperate power bank and they are driven by MOSFET on a separate 12V rail to prevent voltage dips and ground bounce on the analog sensing lines.
 
 **Microcontroller:** ATmega328PB running bare-metal register-level C.
 
 **Communication Protocols:**
 
-**ADC:** 5x Sharp Analog IR sensors.
+**I2C:** MCU - RaspberryPi.
 
-**PWM:** H-Bridge motor speed control, LED pulse modulation, and haptic motor drive.
+**PWM:** H-Bridge motor speed control, LED pulse modulation, and haptic motor drive. 
 
-**I2C:** MCP4725 DAC for streaming 8-bit PCM sound samples to the audio amplifier.
+**PCM:** to send audio signal to PAM8302.
+
+**ADC:** Capacitve touch input.
 
 **External Interrupts / PCINT:** Low-latency triggers for the capacitive tail touch sensor and mode selection switch.
 
-**UART:** Dual USART channels for receiving wireless commands from the ESP32 and vision vectors from the Raspberry Pi.
 
 ## 4. Design Sketches & Form Factor
 <img width="1191" height="896" alt="sketch" src="sketch.jpeg" />
@@ -54,9 +55,9 @@ The Pikachu Battlebot is an interactive, multi-modal autonomous rover designed a
 
 **Form Factor:** Compact 2-wheel differential drive rover with front and rear omnidirectional caster wheels, styled after Pikachu.
 
-**Key Features:** Animated glowing red cheek LEDs, illuminated eye sockets, a front-mounted hinged punch arm mechanism, and a flexible touch-sensitive tail.
+**Key Features:** Glowing red cheek LEDs, a front-mounted solenoid punch arm mechanism, a touch-sensitive tail, audio output "Pikachu".
 
-**Manufacturing & Fabrication:** Laser-cut acrylic base plates for structural rigidity, 3D-printed outer chassis housing and head components fabricated in the RPL/Tangen Hall facilities, and standard hand tools for mechanical assembly.
+**Manufacturing & Fabrication:** 3D-printed outer chassis housing and head components fabricated in the AddLab/Tangen Hall facilities, and standard hand tools for mechanical assembly.
 
 ## 5. Software Requirements Specification (SRS)
 
