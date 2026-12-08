@@ -93,11 +93,7 @@ The robot cycles through three distinct operating modes via a debounced push-but
 
 **Manufacturing & Fabrication:** 3D-printed outer chassis housing and head components fabricated in the AddLab/Tangen Hall facilities, and standard hand tools for mechanical assembly.
 
-## 3. Verification & Validation Results
-
-> **Oscilloscope Video Captures:** See the video recordings in the `validation/` directory for real-time oscilloscope captures of the core firmware behaviors (`SRS-03`, `SRS-04`, and `SRS-05`).
-
-### 3.1 Software Requirements Specification (SRS) Results
+### 5. Software Requirements Specification (SRS) Results
 
 | ID | Description | Validation Outcome |
 | :--- | :--- | :--- |
@@ -110,7 +106,7 @@ The robot cycles through three distinct operating modes via a debounced push-but
 | **SRS-07** | **Raspberry Pi OpenCV Face-Tracking Daemon:** `face_follow_i2c.py` shall sleep with the camera off during Modes 1 and 2, wake automatically upon reading status byte `0x03`, stream proportional face-tracking motor commands at $25\,\text{Hz}$, and stop motors when exiting Mode 3. | **Confirmed.** Verified low-power camera sleep in Modes 1 and 2, automatic camera wakeup upon pressing the ATmega mode button into Mode 3, live face centering/distance tracking at $25\,\text{Hz}$, and clean stop bursts on exit. |
 
 
-### 3.2 Hardware Requirements Specification (HRS) Results
+### 6. Hardware Requirements Specification (HRS) Results
 
 > **Overall HRS Performance Commentary:** Our hardware design successfully isolated high-current inductive actuators (two N20 DC gear motors, a $5\,\text{V}$ push-pull solenoid, and a coin vibration motor) from the $5\,\text{V}$ ATmega328PB logic rail and $3.3\,\text{V}$ peripherals. Using low-side N-channel MOSFET switches ($220\,\Omega$ series gate resistors, $10\,\text{k}\Omega$ pull-downs, and flyback diodes) and keeping internal $5\,\text{V}$ pull-ups disabled on `PC4`/`PC5` prevented both MCU brownout resets and $3.3\,\text{V}$ Raspberry Pi I2C bus damage.
 
@@ -123,6 +119,8 @@ The robot cycles through three distinct operating modes via a debounced push-but
 | **HRS-05** | **Solenoid Low-Side MOSFET Driver:** The N-channel MOSFET switching circuit (`PD7` gate with $220\,\Omega$ gate resistor, $10\,\text{k}\Omega$ pull-down, and flyback diode) shall safely switch the $5\,\text{V}$ push-pull solenoid ($100\,\text{ms}$ pulse) without inductive voltage damage or MCU resets. | **Confirmed.** Oscilloscope capture of the solenoid MOSFET switching node ([`validation/hrs05_solenoid_nmos.png`](validation/hrs05_solenoid_nmos.png), $2.00\,\text{V/div}$, $100\,\text{ns/div}$) verified clean turn-on/turn-off switching ($\Delta Y = -4.61\,\text{V}$) with inductive flyback clamped safely by the parallel diode and zero MCU brownouts. |
 | **HRS-06** | **Haptic Vibration Motor MOSFET Driver:** The low-side N-channel MOSFET circuit (`PB0` gate) shall cleanly actuate the coin vibration motor upon tail touch events without introducing supply noise onto the `ADC0` capacitive sense line. | **Confirmed.** Oscilloscope capture of the haptic MOSFET driver ([`validation/hrs06_haptic_nmos.png`](validation/hrs06_haptic_nmos.png), $1.28\,\text{V/div}$, $100\,\text{ns/div}$) confirmed clean switching ($\Delta Y = -4.61\,\text{V}$) and reliable tactile vibration feedback during Mode 1 tail touches. |
 | **HRS-07** | **Raspberry Pi 4 + OV5647 Vision Link:** The Raspberry Pi 4 and OV5647 camera module shall sustain $25\,\text{Hz}$ face-tracking packet streaming over `/dev/i2c-1` without I2C bus errors or undervoltage throttling. | **Confirmed.** Continuous Mode 3 face-tracking runs sustained $25\,\text{Hz}$ packet delivery to slave `0x12` with zero I2C write errors and stable system power. |
+
+> **Oscilloscope Video Captures:** See the video recordings in the `validation/` directory for real-time oscilloscope captures of the core firmware behaviors (`SRS-03`, `SRS-04`, and `SRS-05`).
 
 ## 7. Bill of Materials (BOM)
 
