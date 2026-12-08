@@ -133,12 +133,10 @@ The master component inventory is maintained on the course BOM sheet: [ESE 5190 
 | **TB6612FNG**                         | Motor Driver | Dual H-Bridge Driver Module                       | PWM / GPIO         | $\$5.00$             |
 | **N20 Gear Motors ($\times 2$)**    | Actuators    | $6\text{ V}$ $200\text{ RPM}$ Micro DC Motors | Motor Outputs      | $\$8.00$             |
 | **WWZMDiB IR sensors ($\times 5$)** | Sensors      | Analog IR Distance Sensors                        | ADC Channels       | $\$8.00$            |
-| **TTP223 Module**                     | Sensor       | Capacitive Touch Sensor                           | External Interrupt | $\$1.50$             |
-| **Coin Vibration Motor**              | Actuator     | $3\text{ V}$ Haptic Motor                       | MOSFET / GPIO      | $\$2.00$             |
+| **Vibration Motor**              | Actuator     | $3\text{ V}$ Haptic Motor                       | MOSFET / GPIO      | $\$2.00$             |
 | **12V Push-Pull Solenoid**             | Actuator     | $5\text{ V}$ Solenoid for punching arm          | MOSFET / GPIO      | $\$6.00$             |
 | **8-ohm 1W Speaker**                  | Audio        | Mini Enclosed Speaker                             | Amp Output         | $\$3.00$             |
-| **Raspberry Pi + Camera**             | Offloader    | Pi Zero/3B + Camera Module                        | UART (USART1)      | Provided               |
-| **ESP32 Feather**                     | Wireless     | Wi-Fi/BT Module (Pass-through bridge)             | UART (USART0)      | Provided / $\$8.00$  |
+| **Raspberry Pi + Camera**             | Offloader    | Pi 4 + Camera Module                        | UART (USART1)      | Provided               |
 | **PAM8302 Audio**                     | Audio        | I2C based Audio module                            | I2C                | $\$4.00$             |
 
 ## 8. Final Demo Goals
