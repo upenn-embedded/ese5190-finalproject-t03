@@ -404,6 +404,7 @@ See videos titled SRS-03, SRS-04 and SRS-05 in the repository for the oscillosco
 | **SRS-03** | **Capacitive Tail Touch CVD & Haptic Trigger:** Every `10 ms`, the MCU shall execute a Capacitive Voltage Divider (CVD) ADC sequence on `PC0` (`ADC0`) and drive the haptic motor gate (`PB0`) high when filtered counts drop more than `TOUCH_THRESHOLD` (`15` counts) below baseline. | **Confirmed.** Oscilloscope capture of `PC0` (`validation/srs03_capacitive_touch_cvd.mp4`) confirms periodic `10 ms` CVD charge-transfer bursts and a clear voltage drop on the sense capacitor when the tail wire is touched, immediately actuating the haptic vibration motor (`PB0`) without false triggers. |
 | **SRS-04** | **PWM Motor Speed & Avoidance Control:** The MCU shall generate independent hardware PWM signals on `Timer1` (`OC1A` / `PB1` and `OC1B` / `PB2`) to control `TB6612FNG` motor speeds during Mode 2 obstacle avoidance and Mode 3 face following.                                        | **Confirmed.** Oscilloscope capture of the `TB6612FNG` PWM control line (`validation/srs04_pwm_motor_control.mp4`, `100 µs/div`) confirms a clean `~7.8 kHz` (`16 MHz / 8 / 256`) square-wave PWM signal with variable duty cycle (`DRIVE_SPEED = 110`, `BACKUP_SPEED = 100`, `TURN_SPEED = 110`).     |
 | **SRS-05** | **16 kHz Bare-Metal PCM Audio Synthesis:** The MCU shall stream 8-bit PCM audio (`pikahappy.h`) from `PROGMEM` via a `16,000 Hz` `Timer3` CTC ISR into `Timer4` 8-bit Fast PWM (`OC4A` / `PD1`), returning to `0x80` mid-rail silence when idle.                                    | **Confirmed.** Oscilloscope capture of `PD1` (`validation/srs05_pikachu_voice_pwm.mp4`, `10 µs/div`) confirms a `62.5 kHz` (`16 µs` period) PWM carrier whose duty cycle modulates at `16 kHz` during *"Pika"* playback and settles cleanly to a `50%` (`0x80`) mid-rail duty cycle when idle.      |
+| **SRS-07** | **Raspberry Pi OpenCV Face-Tracking Daemon:** face_follow_i2c.py shall sleep with the camera off during Modes 1 and 2, wake automatically upon reading status byte 0x03, stream proportional face-tracking motor commands at 25Hz                                    | **Confirmed.** Verified low-power camera sleep in Modes 1 and 2, automatic camera wakeup upon pressing the ATmega mode button into Mode 3, live face centering/distance tracking.      |
 
 #### 3.2 Hardware Requirements Specification (HRS) Results
 
@@ -428,6 +429,10 @@ Our hardware design successfully isolated high-current inductive actuators (two 
  HRS-06
  ![HRS-06](6.jpeg)
 
+ SRS-07
+ ![SRS-07](RasPi_dryrun1.png)
+
+ 
 ### 4. Conclusion
 
 Building the **Pikachu Battlebot** demonstrated how embedded engineering shifts when moving from isolated bench modules to a fully integrated, multi-actuator system. Early in development, testing individual peripherals—such as capacitive touch sensing, proximity detection, and `16 kHz` PCM audio—was straightforward. The core challenge emerged during system integration, where hardware timers, pin assignments, inductive power spikes, and mixed '12V'/`5V`/`3.3V` logic levels had to coexist reliably inside a compact 3D-printed chassis.
